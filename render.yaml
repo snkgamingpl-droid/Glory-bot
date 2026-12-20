@@ -10,5 +10,9 @@ services:
         sync: false
       - key: TELEGRAM_CHAT_ID
         sync: false
+      - key: GMAIL_WEBHOOK_URL
+        sync: false
+      - key: BREVO_API_KEY
+        sync: false
       - key: NTFY_TOPIC
         sync: false

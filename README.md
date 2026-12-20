@@ -11,12 +11,9 @@ Python stdlib + SQLite backend (`server.py`), PWA Service Worker (`sw.js`), and 
 5. **Start Command:** `python3 server.py`
 6. **Health Check Path:** `/healthz`
 
-## Notifications & Admin Controls
+## Notifications, Email OTP & Admin Controls
 
-- **In-Browser / PWA Alerts:** Tap **Enable Alerts** on User or Admin phone to receive live notifications when new orders arrive or when Admin clicks `✓ Verify` / `✕ Reject` (works while browser/PWA is open or minimized over Render HTTPS).
-- **Closed-Phone Telegram Alerts (Render Env Vars — Safe for GitHub):** Never paste a live Telegram Bot Token inside files uploaded to GitHub. Instead, go to **Render Dashboard -> Your Web Service -> Environment** and add:
-  - `TELEGRAM_BOT_TOKEN` = your BotFather token
-  - `TELEGRAM_CHAT_ID` = your numeric Telegram User/Chat ID (get it by tapping `/start` in `@userinfobot`, OR use **Detect Chat ID** inside the Admin Panel)
-  - Optional: open your bot (e.g. `@SlashXModsTeamBot`) in Telegram and tap `/start` once so it is allowed to message you.
-- **Admin Panel (`/9906` / `slash9906`):** Also lets you change Telegram / `ntfy.sh` settings dynamically and tap **Send Test Alert** to verify phone delivery.
-- **Note on Render Free Tier:** Local SQLite (`data/ffglory.db`) resets if Render sleeps or redeploys; attach a Render Persistent Disk (`DATA_DIR=/var/data`) for permanent database persistence. Env vars like `TELEGRAM_BOT_TOKEN` and `TELEGRAM_CHAT_ID` persist automatically across restarts.
+- **Gmail OTP & Auto-Email (Google Apps Script — Free on Render Free Tier):** Since Render Free Web Services block outbound SMTP ports `465`/`587`, open **https://script.google.com** signed in as `snkgamingpl@gmail.com`, create a new script, paste the `doPost(e)` snippet shown inside Admin Panel (`? Script Code`), deploy as Web App (`Execute as: Me`, `Who has access: Anyone`), and paste the Web App URL into **Render -> Environment (`GMAIL_WEBHOOK_URL`)** or Admin Settings.
+- **In-Browser / PWA Alerts:** Tap **Enable Alerts** on User or Admin phone to receive live notifications when orders update.
+- **Closed-Phone Telegram Alerts:** Add `TELEGRAM_BOT_TOKEN` & `TELEGRAM_CHAT_ID` in Render Environment Variables (or Admin Panel `/9906`). Never commit tokens or passwords into GitHub files.
+- **Note on Render Free Tier:** Attach a Persistent Disk (`DATA_DIR=/var/data`) for permanent SQLite retention across sleeps/redeploys. Env vars persist automatically.
