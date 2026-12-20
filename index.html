@@ -1,0 +1,2287 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#07080b" />
+  <title>FFGLORY // Tactical Guild Glory Command Center</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&family=Rajdhani:wght@600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #07080b;
+      --bg-panel: #0e1118;
+      --bg-elevated: #141924;
+      --bg-tile: #11151f;
+      --border: rgba(255, 255, 255, 0.08);
+      --border-strong: rgba(255, 255, 255, 0.16);
+      --fg: #f4f7fb;
+      --muted: #8a97ab;
+      --crimson: #ff4655;
+      --crimson-glow: rgba(255, 70, 85, 0.28);
+      --gold: #f59e0b;
+      --gold-bright: #fbbf24;
+      --cyan: #22d3ee;
+      --emerald: #10b981;
+      --font-display: 'Rajdhani', 'Space Grotesk', -apple-system, BlinkMacSystemFont, sans-serif;
+      --font-body: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      min-height: 100%;
+      background-color: var(--bg);
+      color: var(--fg);
+      font-family: var(--font-body);
+      -webkit-font-smoothing: antialiased;
+      overflow-x: hidden;
+    }
+
+    body {
+      background-image:
+        radial-gradient(ellipse 75% 32% at 50% 0%, rgba(255, 70, 85, 0.16) 0%, transparent 72%),
+        radial-gradient(ellipse 50% 24% at 88% 4%, rgba(245, 158, 11, 0.1) 0%, transparent 70%),
+        linear-gradient(rgba(255, 255, 255, 0.02) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255, 255, 255, 0.02) 1px, transparent 1px);
+      background-size: 100% 100%, 100% 100%, 28px 28px, 28px 28px;
+      background-repeat: no-repeat, no-repeat, repeat, repeat;
+    }
+
+    button, input, select { font-family: inherit; color: inherit; }
+    button { cursor: pointer; border: none; background: none; }
+    .hidden { display: none !important; }
+    .tabular-nums { font-variant-numeric: tabular-nums; }
+    .font-mono { font-family: var(--font-mono); }
+    .font-display { font-family: var(--font-display); }
+
+    .text-crimson-grad {
+      background: linear-gradient(135deg, #ff4655, #ff7b54);
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+    }
+
+    .text-gold-grad {
+      background: linear-gradient(135deg, #fbbf24, #f97316);
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+    }
+
+    /* TOP TACTICAL COMMAND BAR (Non-sticky flow, zero overlap) */
+    .topbar {
+      position: relative;
+      z-index: 10;
+      background: #0a0c12;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .topbar-inner {
+      max-width: 1180px;
+      margin: 0 auto;
+      padding: 10px 14px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .brand-cluster {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .brand-emblem {
+      width: 36px;
+      height: 36px;
+      border-radius: 9px;
+      background: linear-gradient(135deg, #ff4655, #b91c1c);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-family: var(--font-display);
+      font-weight: 700;
+      font-size: 15px;
+      letter-spacing: 0.04em;
+      color: #fff;
+      box-shadow: 0 6px 18px -6px rgba(255, 70, 85, 0.7);
+      flex-shrink: 0;
+    }
+
+    .brand-name {
+      font-family: var(--font-display);
+      font-size: 18px;
+      font-weight: 700;
+      letter-spacing: 0.05em;
+      line-height: 1;
+      text-transform: uppercase;
+    }
+
+    .brand-tag {
+      font-size: 10px;
+      color: var(--muted);
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      margin-top: 2px;
+    }
+
+    .hud-right {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    .status-bar-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-bottom: 14px;
+    }
+
+    .hud-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      height: 32px;
+      padding: 0 11px;
+      border-radius: 8px;
+      background: var(--bg-panel);
+      border: 1px solid var(--border-strong);
+      font-size: 12px;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+
+    .hud-chip.vip-on {
+      border-color: rgba(245, 158, 11, 0.7);
+      background: rgba(245, 158, 11, 0.14);
+      color: var(--gold-bright);
+    }
+
+    .hud-chip.live {
+      border-color: rgba(16, 185, 129, 0.35);
+      background: rgba(16, 185, 129, 0.1);
+      color: #34d399;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+    }
+
+    .pulse-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 999px;
+      background: #10b981;
+      animation: pulse-dot 1.8s infinite;
+    }
+
+    @keyframes pulse-dot {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.35; }
+    }
+
+    .icon-btn {
+      width: 34px;
+      height: 34px;
+      border-radius: 8px;
+      background: var(--bg-elevated);
+      border: 1px solid var(--border-strong);
+      color: var(--muted);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .icon-btn:hover { color: var(--fg); border-color: var(--crimson); }
+
+    /* HORIZONTAL COMMAND NAV STRIP */
+    .command-nav-bar {
+      background: #0b0e15;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .command-nav-scroll {
+      max-width: 1180px;
+      margin: 0 auto;
+      padding: 8px 14px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      overflow-x: auto;
+      scrollbar-width: none;
+    }
+
+    .command-nav-scroll::-webkit-scrollbar { display: none; }
+
+    .cmd-tab {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      height: 36px;
+      padding: 0 13px;
+      border-radius: 8px;
+      font-family: var(--font-display);
+      font-size: 14px;
+      font-weight: 700;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      color: var(--muted);
+      background: transparent;
+      border: 1px solid transparent;
+      white-space: nowrap;
+      flex-shrink: 0;
+      transition: all 0.15s ease;
+    }
+
+    .cmd-tab:hover {
+      color: var(--fg);
+      background: rgba(255, 255, 255, 0.04);
+    }
+
+    .cmd-tab.active {
+      color: #fff;
+      background: rgba(255, 70, 85, 0.16);
+      border-color: rgba(255, 70, 85, 0.55);
+      box-shadow: inset 0 -2px 0 var(--crimson);
+    }
+
+    .cmd-tab .hot-pip {
+      font-family: var(--font-body);
+      font-size: 9px;
+      padding: 2px 5px;
+      border-radius: 4px;
+      background: rgba(245, 158, 11, 0.18);
+      color: var(--gold-bright);
+      border: 1px solid rgba(245, 158, 11, 0.4);
+    }
+
+    /* MAIN CONTAINER */
+    .main-wrap {
+      max-width: 1180px;
+      margin: 0 auto;
+      padding: 16px 14px 48px;
+    }
+
+    /* ZONE 1: HERO COMMAND BANNER + TELEMETRY BENTO */
+    .hero-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 12px;
+      margin-bottom: 18px;
+    }
+
+    @media (min-width: 900px) {
+      .hero-grid {
+        grid-template-columns: 1.45fr 1fr;
+      }
+    }
+
+    .tactical-hero {
+      position: relative;
+      overflow: hidden;
+      border-radius: 14px;
+      padding: 20px;
+      background:
+        radial-gradient(circle at 95% 20%, rgba(255, 70, 85, 0.2), transparent 55%),
+        radial-gradient(circle at 10% 90%, rgba(245, 158, 11, 0.14), transparent 55%),
+        var(--bg-panel);
+      border: 1px solid rgba(255, 70, 85, 0.38);
+    }
+
+    .tactical-hero::before {
+      content: "";
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 120px;
+      height: 3px;
+      background: linear-gradient(90deg, var(--crimson), var(--gold));
+    }
+
+    .eyebrow-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-bottom: 8px;
+    }
+
+    .hud-tag {
+      font-family: var(--font-display);
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      padding: 3px 9px;
+      border-radius: 5px;
+    }
+
+    .hud-tag-red {
+      background: rgba(255, 70, 85, 0.15);
+      border: 1px solid rgba(255, 70, 85, 0.45);
+      color: #ff7a85;
+    }
+
+    .hud-tag-gold {
+      background: rgba(245, 158, 11, 0.14);
+      border: 1px solid rgba(245, 158, 11, 0.45);
+      color: var(--gold-bright);
+    }
+
+    .hud-tag-cyan {
+      background: rgba(34, 211, 238, 0.12);
+      border: 1px solid rgba(34, 211, 238, 0.38);
+      color: var(--cyan);
+    }
+
+    .hud-tag-green {
+      background: rgba(16, 185, 129, 0.14);
+      border: 1px solid rgba(16, 185, 129, 0.42);
+      color: #34d399;
+    }
+
+    .hero-h1 {
+      font-family: var(--font-display);
+      font-size: 26px;
+      font-weight: 700;
+      line-height: 1.08;
+      letter-spacing: 0.02em;
+      text-transform: uppercase;
+    }
+
+    @media (min-width: 640px) {
+      .hero-h1 { font-size: 31px; }
+    }
+
+    .hero-p {
+      margin-top: 8px;
+      font-size: 13px;
+      color: #a6b3c7;
+      line-height: 1.5;
+      max-width: 560px;
+    }
+
+    .hero-cta-row {
+      margin-top: 14px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .telemetry-bento {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    .tele-card {
+      border-radius: 12px;
+      padding: 13px 14px;
+      background: var(--bg-panel);
+      border: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 4px;
+    }
+
+    .tele-label {
+      font-size: 10px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.09em;
+      color: var(--muted);
+    }
+
+    .tele-val {
+      font-family: var(--font-display);
+      font-size: 22px;
+      font-weight: 700;
+      line-height: 1.1;
+    }
+
+    .tele-sub {
+      font-size: 11px;
+      color: #93a1b8;
+    }
+
+    /* BUTTONS */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      height: 40px;
+      padding: 0 16px;
+      border-radius: 9px;
+      font-family: var(--font-display);
+      font-size: 14px;
+      font-weight: 700;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      white-space: nowrap;
+      transition: filter 0.15s ease;
+    }
+
+    .btn:hover { filter: brightness(1.08); }
+
+    .btn-crimson {
+      background: linear-gradient(135deg, #ff4655, #d62839);
+      color: #fff;
+      box-shadow: 0 8px 20px -8px rgba(255, 70, 85, 0.8);
+    }
+
+    .btn-gold {
+      background: linear-gradient(135deg, #fbbf24, #f97316);
+      color: #0b0d12;
+      box-shadow: 0 8px 20px -8px rgba(245, 158, 11, 0.75);
+    }
+
+    .btn-ghost {
+      background: var(--bg-elevated);
+      border: 1px solid var(--border-strong);
+      color: var(--fg);
+    }
+
+    .btn-full { width: 100%; height: 44px; font-size: 15px; }
+
+    /* SECTION HEADER */
+    .section-head {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin-bottom: 12px;
+    }
+
+    .section-title {
+      font-family: var(--font-display);
+      font-size: 21px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+    }
+
+    .section-sub {
+      font-size: 12px;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+
+    /* SERVER REGION PILLS */
+    .region-pills {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .region-pill {
+      height: 32px;
+      padding: 0 11px;
+      border-radius: 7px;
+      background: var(--bg-panel);
+      border: 1px solid var(--border-strong);
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--muted);
+    }
+
+    .region-pill.active {
+      background: rgba(255, 70, 85, 0.14);
+      border-color: var(--crimson);
+      color: #fff;
+    }
+
+    /* ZONE 2: BOT TIERS 3-COLUMN MATRIX */
+    .tiers-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 12px;
+      margin-bottom: 18px;
+    }
+
+    @media (min-width: 640px) {
+      .tiers-grid { grid-template-columns: repeat(2, 1fr); }
+    }
+
+    @media (min-width: 980px) {
+      .tiers-grid { grid-template-columns: repeat(3, 1fr); }
+    }
+
+    .tier-card {
+      position: relative;
+      text-align: left;
+      border-radius: 14px;
+      padding: 16px;
+      background: var(--bg-panel);
+      border: 1px solid var(--border-strong);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 12px;
+      transition: border-color 0.15s ease, background 0.15s ease;
+    }
+
+    .tier-card:hover {
+      border-color: rgba(255, 70, 85, 0.7);
+      background: #131823;
+    }
+
+    .tier-card.featured {
+      border-color: rgba(245, 158, 11, 0.65);
+      background: linear-gradient(160deg, rgba(245, 158, 11, 0.1), var(--bg-panel) 55%);
+    }
+
+    .tier-top {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .tier-bot-count {
+      font-family: var(--font-display);
+      font-size: 22px;
+      font-weight: 700;
+      letter-spacing: 0.03em;
+      text-transform: uppercase;
+      line-height: 1.05;
+    }
+
+    .tier-meta {
+      margin-top: 3px;
+      font-size: 11px;
+      color: var(--muted);
+    }
+
+    .tier-price-box {
+      text-align: right;
+    }
+
+    .tier-price {
+      font-family: var(--font-display);
+      font-size: 28px;
+      font-weight: 700;
+      line-height: 1;
+    }
+
+    .tier-rate {
+      font-size: 10px;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+
+    .tier-specs {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding-top: 10px;
+      border-top: 1px solid var(--border);
+      font-size: 11px;
+      color: #c2cee0;
+    }
+
+    .tier-action-pill {
+      font-family: var(--font-display);
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      color: #ff7a85;
+    }
+
+    .tier-card.featured .tier-action-pill { color: var(--gold-bright); }
+
+    /* CUSTOM SCALE CARD (6th slot in grid) */
+    .custom-scale-card {
+      border-radius: 14px;
+      padding: 16px;
+      background: #0d111a;
+      border: 1px dashed rgba(34, 211, 238, 0.45);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .stepper {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: #090b10;
+      border: 1px solid var(--border-strong);
+      border-radius: 8px;
+      padding: 3px;
+    }
+
+    .step-btn {
+      width: 28px;
+      height: 28px;
+      border-radius: 6px;
+      background: rgba(255, 255, 255, 0.07);
+      border: 1px solid rgba(34, 211, 238, 0.3);
+      color: var(--fg);
+      font-size: 15px;
+      font-weight: 700;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .step-val {
+      min-width: 64px;
+      text-align: center;
+      font-size: 12px;
+      font-weight: 700;
+    }
+
+    .preset-row {
+      display: flex;
+      gap: 5px;
+      flex-wrap: wrap;
+    }
+
+    .preset-chip {
+      padding: 4px 8px;
+      border-radius: 6px;
+      font-size: 10px;
+      font-weight: 700;
+      background: var(--bg-elevated);
+      border: 1px solid var(--border-strong);
+      color: var(--muted);
+    }
+
+    .preset-chip.active {
+      border-color: var(--cyan);
+      color: var(--cyan);
+      background: rgba(34, 211, 238, 0.12);
+    }
+
+    /* ZONE 3: DEPLOYMENT CONSOLE + PIPELINE & HOW IT WORKS */
+    .deploy-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 14px;
+    }
+
+    @media (min-width: 860px) {
+      .deploy-grid {
+        grid-template-columns: 1.05fr 1fr;
+        align-items: start;
+      }
+    }
+
+    .panel-box {
+      border-radius: 14px;
+      padding: 18px;
+      background: var(--bg-panel);
+      border: 1px solid var(--border-strong);
+    }
+
+    .field-label {
+      display: block;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: #b7c3d6;
+      margin-bottom: 6px;
+    }
+
+    .input-box {
+      width: 100%;
+      height: 42px;
+      border-radius: 9px;
+      background: #080a0f;
+      border: 1px solid var(--border-strong);
+      padding: 0 13px;
+      font-size: 13px;
+      color: var(--fg);
+      outline: none;
+      margin-bottom: 12px;
+    }
+
+    .input-box:focus {
+      border-color: var(--crimson);
+      box-shadow: 0 0 0 3px rgba(255, 70, 85, 0.18);
+    }
+
+    select.input-box {
+      appearance: none;
+      padding-right: 32px;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%238a97ab' stroke-width='2.5'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E");
+      background-repeat: no-repeat;
+      background-position: right 12px center;
+      cursor: pointer;
+    }
+
+    .slot-flex {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+
+    .slot-flex .input-box { margin-bottom: 0; flex: 1; }
+
+    /* STEP TIMELINE / GUIDE */
+    .steps-list {
+      display: grid;
+      gap: 10px;
+      margin-top: 12px;
+    }
+
+    .step-row {
+      display: flex;
+      align-items: flex-start;
+      gap: 11px;
+      padding: 11px 12px;
+      border-radius: 10px;
+      background: var(--bg-tile);
+      border: 1px solid var(--border);
+    }
+
+    .step-num {
+      width: 28px;
+      height: 28px;
+      border-radius: 7px;
+      background: rgba(255, 70, 85, 0.16);
+      border: 1px solid rgba(255, 70, 85, 0.42);
+      color: #ff7a85;
+      font-family: var(--font-display);
+      font-weight: 700;
+      font-size: 14px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    /* CHECKOUT VIEW */
+    .pay-shell { max-width: 520px; margin: 0 auto; }
+
+    .qr-only-box {
+      width: 232px;
+      height: 232px;
+      margin: 12px auto 14px;
+      padding: 10px;
+      border-radius: 14px;
+      background: #ffffff;
+      box-shadow: 0 12px 28px -8px rgba(0, 0, 0, 0.7);
+    }
+
+    .qr-only-box img {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      display: block;
+    }
+
+    .summary-strip {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 11px 14px;
+      border-radius: 10px;
+      background: rgba(245, 158, 11, 0.1);
+      border: 1px solid rgba(245, 158, 11, 0.4);
+      margin-top: 10px;
+    }
+
+    /* SECONDARY SECTIONS */
+    .like-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 12px;
+      margin-top: 10px;
+    }
+
+    @media (min-width: 640px) {
+      .like-grid { grid-template-columns: 1fr 1fr; }
+    }
+
+    .contact-card {
+      max-width: 520px;
+      margin: 12px auto 0;
+      padding: 26px 20px;
+      border-radius: 16px;
+      background: var(--bg-panel);
+      border: 1px solid rgba(34, 211, 238, 0.35);
+      text-align: center;
+    }
+
+    .email-pill {
+      margin-top: 16px;
+      padding: 16px;
+      border-radius: 12px;
+      background: var(--bg-elevated);
+      border: 1px solid var(--border-strong);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .history-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 12px;
+      border-radius: 10px;
+      background: var(--bg-tile);
+      border: 1px solid var(--border);
+    }
+
+    .filter-pills { display: flex; gap: 6px; flex-wrap: wrap; }
+    .filter-pill {
+      padding: 5px 11px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 700;
+      background: var(--bg-elevated);
+      color: var(--muted);
+      border: 1px solid transparent;
+    }
+
+    .filter-pill.active {
+      border-color: var(--crimson);
+      color: #ff7a85;
+      background: rgba(255, 70, 85, 0.14);
+    }
+
+    /* FAQ ACCORDION */
+    .faq-item {
+      border-radius: 10px;
+      background: var(--bg-tile);
+      border: 1px solid var(--border);
+      overflow: hidden;
+    }
+
+    .faq-q {
+      width: 100%;
+      text-align: left;
+      padding: 12px 14px;
+      font-size: 13px;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .faq-a {
+      padding: 0 14px 12px;
+      font-size: 12px;
+      color: var(--muted);
+      line-height: 1.5;
+    }
+
+    /* MODALS (Zero backdrop-filter, zero transform scale) */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 90;
+      background: rgba(4, 5, 8, 0.88);
+      overflow-y: auto;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px 14px;
+    }
+
+    .modal-card {
+      width: 100%;
+      max-width: 410px;
+      margin: auto 0;
+      border-radius: 16px;
+      background: #11151f;
+      border: 1px solid rgba(245, 158, 11, 0.55);
+      box-shadow: 0 22px 50px rgba(0, 0, 0, 0.92);
+      padding: 20px;
+      position: relative;
+    }
+
+    .modal-close {
+      position: absolute;
+      top: 12px;
+      right: 12px;
+      width: 30px;
+      height: 30px;
+      border-radius: 8px;
+      background: rgba(255, 255, 255, 0.08);
+      color: var(--muted);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 15px;
+    }
+
+    /* TOASTS */
+    .toast-wrap {
+      position: fixed;
+      top: 14px;
+      right: 14px;
+      left: 14px;
+      z-index: 120;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+      pointer-events: none;
+    }
+
+    @media (min-width: 640px) {
+      .toast-wrap { left: auto; align-items: flex-end; max-width: 360px; }
+    }
+
+    .toast {
+      pointer-events: auto;
+      padding: 10px 14px;
+      border-radius: 10px;
+      background: #141924;
+      border: 1px solid rgba(34, 211, 238, 0.5);
+      color: var(--fg);
+      font-size: 12px;
+      font-weight: 600;
+      box-shadow: 0 12px 26px rgba(0, 0, 0, 0.85);
+    }
+
+    .toast.warn { border-color: rgba(245, 158, 11, 0.7); color: #fcd34d; }
+    .toast.ok { border-color: rgba(16, 185, 129, 0.7); color: #6ee7b7; }
+  </style>
+</head>
+<body>
+  <div id="toast-wrap" class="toast-wrap" aria-live="polite"></div>
+
+  <!-- TOP COMMAND BAR -->
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand-cluster">
+        <div class="brand-emblem">FF</div>
+        <div>
+          <div class="brand-name">FF<span class="text-crimson-grad">GLORY</span></div>
+          <div class="brand-tag">Tactical Guild Command</div>
+        </div>
+      </div>
+
+      <div class="hud-right">
+        <button type="button" class="icon-btn" id="open-settings-btn" title="Settings">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- HORIZONTAL COMMAND TABS -->
+  <nav class="command-nav-bar" id="cmd-nav">
+    <div class="command-nav-scroll">
+      <button type="button" class="cmd-tab active" data-tab="home">Dashboard</button>
+      <button type="button" class="cmd-tab" data-tab="likes">Autolikes <span class="hot-pip">Hot</span></button>
+      <button type="button" class="cmd-tab" data-tab="history">History</button>
+      <button type="button" class="cmd-tab" data-tab="coupons">Coupons</button>
+      <button type="button" class="cmd-tab" data-tab="guide">FAQ &amp; Guide</button>
+      <button type="button" class="cmd-tab" data-tab="contact">Contact</button>
+      <button type="button" class="cmd-tab" data-tab="admin">Admin</button>
+    </div>
+  </nav>
+
+  <!-- MAIN WORKSPACE -->
+  <main class="main-wrap">
+
+    <!-- DASHBOARD HOME TAB -->
+    <section id="tab-home" class="tab-view">
+
+      <!-- DEDICATED STATUS BAR (Moved out of website header so zero overlap) -->
+      <div class="status-bar-row">
+        <span class="hud-chip live"><span class="pulse-dot"></span>Live Server</span>
+        <button type="button" class="hud-chip" id="hud-credits-btn">
+          <span style="color:var(--muted);">Credits:</span>
+          <span class="tabular-nums" style="color:var(--cyan);font-weight:700;" id="hud-credits-val">0</span>
+        </button>
+        <span class="hud-chip hidden" id="vip-status-chip">★ VIP FREE ACCESS</span>
+      </div>
+
+      <!-- ZONE 1: HERO & TELEMETRY BENTO -->
+      <div class="hero-grid">
+        <div class="tactical-hero">
+          <div class="eyebrow-row">
+            <span class="hud-tag hud-tag-red">Safe Squad Engine</span>
+            <span class="hud-tag hud-tag-gold">Guild Glory v2</span>
+            <span class="hud-tag hud-tag-cyan" id="hero-access-badge">₹500 Access Gate</span>
+          </div>
+          <h1 class="hero-h1">Free Fire <span class="text-gold-grad">Guild Glory</span> Bot Command</h1>
+          <p class="hero-p">Separate automated bot squads that grind guild glory without touching your main ID. Pick 4, 8, 12, 16, 20, or scale up to 200 bots.</p>
+          <div class="hero-cta-row">
+            <button type="button" class="btn btn-crimson" id="jump-tiers-btn">Select Bot Tier</button>
+            <button type="button" class="btn btn-ghost" id="jump-deploy-btn">Deploy to Guild</button>
+          </div>
+        </div>
+
+        <div class="telemetry-bento">
+          <div class="tele-card">
+            <span class="tele-label">Squad Rate</span>
+            <span class="tele-val text-gold-grad tabular-nums">₹60 <small style="font-size:13px;color:var(--muted);">/ 4 Bots</small></span>
+            <span class="tele-sub">₹15 per glory bot</span>
+          </div>
+          <div class="tele-card">
+            <span class="tele-label">Engine Uptime</span>
+            <span class="tele-val" style="color:#34d399;">99.9%</span>
+            <span class="tele-sub">Auto-queue active</span>
+          </div>
+          <div class="tele-card">
+            <span class="tele-label">Account Safety</span>
+            <span class="tele-val" style="color:var(--cyan);">0 Bans</span>
+            <span class="tele-sub">Isolated bot nodes</span>
+          </div>
+          <div class="tele-card">
+            <span class="tele-label">Join Speed</span>
+            <span class="tele-val">1–2 Min</span>
+            <span class="tele-sub">Instant guild entry</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- ZONE 2: BOT TIERS MATRIX -->
+      <div id="tiers-section" style="margin-bottom:22px;">
+        <div class="section-head">
+          <div>
+            <h2 class="section-title">Choose Your <span class="text-crimson-grad">Bot Squad Tier</span></h2>
+            <p class="section-sub">Tap any tier below — ₹60 per 4 bots, scaling linearly</p>
+          </div>
+          <div class="region-pills" id="region-pills">
+            <button type="button" class="region-pill active" data-server="ind">🇮🇳 India (₹)</button>
+            <button type="button" class="region-pill" data-server="id">🇮🇩 ID ($)</button>
+            <button type="button" class="region-pill" data-server="vn">🇻🇳 VN ($)</button>
+            <button type="button" class="region-pill" data-server="bd">🇧🇩 BD (৳)</button>
+          </div>
+        </div>
+
+        <div class="tiers-grid" id="tiers-grid"></div>
+      </div>
+
+      <!-- ZONE 3: GUILD DEPLOYMENT CONSOLE + 4-STEP PIPELINE -->
+      <div class="deploy-grid" id="deploy-section">
+        <div class="panel-box">
+          <div class="section-head" style="margin-bottom:12px;">
+            <div>
+              <h2 class="section-title" style="font-size:19px;">Guild <span class="text-gold-grad">Deployment Dock</span></h2>
+              <p class="section-sub">Configure target Guild ID and squad size</p>
+            </div>
+            <span class="hud-tag hud-tag-green" id="deploy-status-chip">Ready</span>
+          </div>
+
+          <label class="field-label" for="guild-id-input">Target Guild ID</label>
+          <input id="guild-id-input" type="text" inputmode="numeric" class="input-box font-mono" placeholder="Enter Free Fire Guild ID (e.g. 3048291042)" />
+
+          <label class="field-label" for="deploy-server-select">Game Server</label>
+          <select id="deploy-server-select" class="input-box">
+            <option value="ind-sp">🇮🇳 India Special ⭐ (Safe Squad)</option>
+            <option value="ind">🇮🇳 India (₹)</option>
+            <option value="id">🇮🇩 Indonesia ($)</option>
+            <option value="vn">🇻🇳 Vietnam ($)</option>
+            <option value="bd">🇧🇩 Bangladesh (৳)</option>
+          </select>
+
+          <label class="field-label" for="deploy-bot-select">Bot Squad Count</label>
+          <div class="slot-flex">
+            <select id="deploy-bot-select" class="input-box">
+              <option value="4">4 Bots — ₹60 (1 Squad)</option>
+              <option value="8">8 Bots — ₹120 (2 Squads)</option>
+              <option value="12">12 Bots — ₹180 (3 Squads)</option>
+              <option value="16">16 Bots — ₹240 (4 Squads)</option>
+              <option value="20">20 Bots — ₹300 (5 Squads)</option>
+              <option value="120">120 Bots — ₹1800 (30 Squads)</option>
+            </select>
+            <button type="button" class="btn btn-gold" id="deploy-add-btn" style="height:42px;">+ Add Bots</button>
+          </div>
+
+          <button type="button" class="btn btn-crimson btn-full" id="deploy-launch-btn">Launch Bot Squad</button>
+        </div>
+
+        <div class="panel-box">
+          <h2 class="section-title" style="font-size:19px;">How <span class="text-crimson-grad">Deployment Works</span></h2>
+          <p class="section-sub">Clean 4-step workflow from access unlock to live guild points</p>
+
+          <div class="steps-list">
+            <div class="step-row">
+              <span class="step-num">01</span>
+              <div>
+                <div style="font-size:13px;font-weight:700;">One-Time Website Access</div>
+                <div style="font-size:11px;color:var(--muted);margin-top:2px;">First click prompts a ₹500 one-time unlock via UPI QR.</div>
+              </div>
+            </div>
+            <div class="step-row">
+              <span class="step-num">02</span>
+              <div>
+                <div style="font-size:13px;font-weight:700;">Pick Bot Tier (4 to 200 Bots)</div>
+                <div style="font-size:11px;color:var(--muted);margin-top:2px;">After unlock, add 4 (₹60), 8 (₹120), 12 (₹180), or 120+ bots freely.</div>
+              </div>
+            </div>
+            <div class="step-row">
+              <span class="step-num">03</span>
+              <div>
+                <div style="font-size:13px;font-weight:700;">Scan QR &amp; Submit UTR</div>
+                <div style="font-size:11px;color:var(--muted);margin-top:2px;">Instant in-page QR checkout logged directly in your History tab.</div>
+              </div>
+            </div>
+            <div class="step-row">
+              <span class="step-num">04</span>
+              <div>
+                <div style="font-size:13px;font-weight:700;">Enter Guild ID &amp; Launch</div>
+                <div style="font-size:11px;color:var(--muted);margin-top:2px;">Isolated bot accounts join your guild without touching your main ID.</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+    </section>
+
+    <!-- DEDICATED IN-PAGE PAYMENT CHECKOUT VIEW -->
+    <section id="view-payment" class="tab-view hidden">
+      <div class="pay-shell">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px;">
+          <button type="button" class="btn btn-ghost" id="pay-back-btn">&larr; Back</button>
+          <span class="hud-tag hud-tag-green">UPI QR Checkout</span>
+        </div>
+
+        <div class="panel-box" style="border-color:rgba(255,70,85,0.45);padding:15px;">
+          <div style="margin-bottom:8px;">
+            <h2 class="section-title" id="pay-page-heading">Complete Payment</h2>
+            <p class="section-sub" id="pay-item-subtitle">Scan QR below &amp; submit UTR</p>
+          </div>
+
+          <div class="summary-strip" style="margin-top:6px;margin-bottom:10px;">
+            <div>
+              <div style="font-size:12px;font-weight:700;" id="pay-summary-label">Total Payable</div>
+              <div style="font-size:10px;color:var(--muted);" id="pay-unit-note">₹60 per pack</div>
+            </div>
+            <span id="pay-total-amount" class="text-gold-grad font-display tabular-nums" style="font-size:26px;font-weight:700;">₹60</span>
+          </div>
+
+          <!-- Clean Cropped QR Only (No Extra Logos/Text/Name) -->
+          <div class="qr-only-box">
+              <img id="user-qr-img" src="data:image/png;base64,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" alt="Payment QR Code" />
+          </div>
+
+          <div id="pay-qty-wrap" style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px;border-radius:10px;background:var(--bg-tile);border:1px solid var(--border-strong);margin-bottom:12px;">
+            <div>
+              <div style="font-size:13px;font-weight:700;" id="pay-plan-name">4 GLORY BOTS</div>
+              <div style="font-size:11px;color:var(--muted);">Adjust Pack Quantity</div>
+            </div>
+            <div class="stepper">
+              <button type="button" class="step-btn" id="pay-qty-minus">−</button>
+              <span class="step-val tabular-nums" id="pay-qty-val" style="min-width:34px;">1x</span>
+              <button type="button" class="step-btn" id="pay-qty-plus">+</button>
+            </div>
+          </div>
+
+          <form id="payment-submit-form">
+            <label class="field-label" for="utr-input">UTR / Transaction Reference ID</label>
+            <input id="utr-input" type="text" class="input-box font-mono" placeholder="Enter 12-digit UTR after payment" required minlength="6" />
+            <button type="submit" class="btn btn-crimson btn-full" id="pay-submit-btn">I Have Paid — Submit &amp; Verify</button>
+          </form>
+        </div>
+      </div>
+    </section>
+
+    <!-- AUTOLIKES TAB -->
+    <section id="tab-likes" class="tab-view hidden">
+      <div class="panel-box">
+        <div class="section-head">
+          <div>
+            <h2 class="section-title">Profile <span class="text-gold-grad">Autolike Service</span></h2>
+            <p class="section-sub">Daily automatic Free Fire profile likes · Same ₹500 one-time access rule</p>
+          </div>
+          <span class="hud-tag hud-tag-gold" id="likes-tab-tag">Hot</span>
+        </div>
+
+        <label class="field-label" for="likes-uid-input">Target Player UID</label>
+        <input id="likes-uid-input" type="text" inputmode="numeric" class="input-box font-mono" placeholder="Enter Free Fire UID (e.g. 2145983012)" />
+
+        <div class="like-grid" id="likes-grid"></div>
+      </div>
+    </section>
+
+    <!-- HISTORY TAB -->
+    <section id="tab-history" class="tab-view hidden">
+      <div class="panel-box">
+        <div class="section-head">
+          <div>
+            <h2 class="section-title">Order <span class="text-crimson-grad">History</span></h2>
+            <p class="section-sub">Your QR / UTR submissions appear here</p>
+          </div>
+          <div class="filter-pills" id="history-filters">
+            <button type="button" class="filter-pill active" data-filter="all">All</button>
+            <button type="button" class="filter-pill" data-filter="pending">Pending</button>
+            <button type="button" class="filter-pill" data-filter="verified">Verified</button>
+          </div>
+        </div>
+
+        <div id="history-list" style="display:flex;flex-direction:column;gap:10px;"></div>
+      </div>
+    </section>
+
+    <!-- COUPONS TAB -->
+    <section id="tab-coupons" class="tab-view hidden">
+      <div class="deploy-grid">
+        <div class="panel-box">
+          <h2 class="section-title" style="font-size:19px;">Redeem <span class="text-gold-grad">Gift Coupon</span></h2>
+          <p class="section-sub" style="margin-bottom:12px;">Enter a gift code to add bot credits</p>
+          <input id="coupon-code-input" type="text" class="input-box font-mono" style="text-align:center;letter-spacing:0.15em;text-transform:uppercase;" placeholder="XXXX-XXXX-XXXX" />
+          <button type="button" class="btn btn-gold btn-full" id="redeem-coupon-btn">Redeem Coupon</button>
+        </div>
+
+        <div class="panel-box">
+          <h2 class="section-title" style="font-size:19px;">Create <span class="text-crimson-grad">Share Code</span></h2>
+          <p class="section-sub" style="margin-bottom:12px;">Convert available credits into a shareable coupon</p>
+          <button type="button" class="btn btn-ghost btn-full" id="create-coupon-btn">Generate Coupon Code</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- FAQ & GUIDE TAB -->
+    <section id="tab-guide" class="tab-view hidden">
+      <div class="panel-box">
+        <h2 class="section-title" style="margin-bottom:4px;">Command <span class="text-gold-grad">FAQ &amp; Safety</span></h2>
+        <p class="section-sub" style="margin-bottom:14px;">Everything about pricing, one-time access, and safe squads</p>
+        <div id="faq-list" style="display:flex;flex-direction:column;gap:8px;"></div>
+      </div>
+    </section>
+
+    <!-- CONTACT TAB (STRICTLY ONLY EMAIL: snkgamingpl@gmail.com) -->
+    <section id="tab-contact" class="tab-view hidden">
+      <div class="contact-card">
+        <span class="hud-tag hud-tag-cyan">Support Desk</span>
+        <h2 class="section-title" style="margin-top:10px;">Contact Us</h2>
+        <p class="section-sub">Reach out via email for orders, bot access, or support</p>
+
+          <div class="email-pill">
+            <div class="font-mono" style="font-size:16px;font-weight:700;word-break:break-all;" id="support-email-text">snkgamingpl@gmail.com</div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center;width:100%;">
+              <a href="mailto:snkgamingpl@gmail.com" id="contact-mailto-link" class="btn btn-crimson" style="text-decoration:none;">Send Email</a>
+              <button type="button" class="btn btn-ghost" id="copy-email-btn">Copy Email</button>
+            </div>
+          </div>
+      </div>
+    </section>
+
+    <!-- ADMIN PANEL TAB -->
+    <section id="tab-admin" class="tab-view hidden">
+      <div id="admin-lock-screen" style="max-width:420px;margin:14px auto 0;">
+        <div class="panel-box" style="border-color:rgba(255,70,85,0.45);">
+          <span class="hud-tag hud-tag-red">Protected Area</span>
+          <h2 class="section-title" style="margin-top:8px;">Admin Panel</h2>
+          <p class="section-sub" style="margin-bottom:14px;">Enter your Admin Password to verify UTR payments, activate VIP Free Access, and manage QR or pricing.</p>
+          <form id="admin-login-form">
+            <label class="field-label" for="admin-pin-input">Admin Password</label>
+            <div style="position:relative;margin-bottom:12px;">
+              <input id="admin-pin-input" type="password" autocomplete="off" autocapitalize="none" spellcheck="false" class="input-box font-mono" style="margin-bottom:0;padding-right:66px;" placeholder="Enter Admin Password" required />
+              <button type="button" id="toggle-admin-pin-btn" style="position:absolute;right:6px;top:6px;height:30px;padding:0 10px;border-radius:6px;background:rgba(255,255,255,0.08);color:var(--muted);font-size:11px;font-weight:600;">Show</button>
+            </div>
+            <div id="admin-login-error" class="hidden" style="color:#ff7a85;font-size:12px;font-weight:600;margin-bottom:10px;">Incorrect Admin Password.</div>
+            <button type="submit" class="btn btn-crimson btn-full">Unlock Admin Panel</button>
+          </form>
+        </div>
+      </div>
+
+      <div id="admin-dashboard" class="hidden" style="display:flex;flex-direction:column;gap:14px;">
+        <div class="panel-box" style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;border-color:rgba(245,158,11,0.5);">
+          <div>
+            <span class="hud-tag hud-tag-gold">Admin Control Center</span>
+            <h2 class="section-title" style="margin-top:6px;">Website Admin &amp; VIP Control</h2>
+            <p class="section-sub">Manage VIP Free Access, verify UTR orders, and configure QR &amp; pricing</p>
+          </div>
+          <button type="button" class="btn btn-ghost" id="admin-lock-btn">Lock Admin</button>
+        </div>
+
+        <!-- VIP FREE ACCESS MASTER CARD -->
+        <div class="panel-box" style="border-color:rgba(245,158,11,0.6);background:linear-gradient(145deg,rgba(245,158,11,0.12),var(--bg-panel));">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;">
+            <div>
+              <span class="hud-tag hud-tag-gold" id="admin-vip-badge">VIP Free Access: OFF</span>
+              <h3 class="font-display" style="font-size:20px;font-weight:700;margin-top:8px;text-transform:uppercase;">Full Website VIP Free Access</h3>
+              <p class="section-sub">Jab VIP ON hoga, poori website par sab kuch FREE (₹0) chalega—₹500 gate aur QR bypass ho jayega.</p>
+            </div>
+            <button type="button" class="btn btn-gold" id="admin-vip-toggle-btn">Enable VIP Free Mode</button>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;">
+            <button type="button" class="btn btn-ghost" id="admin-unlock-access-btn">Unlock ₹500 Access</button>
+            <button type="button" class="btn btn-ghost" id="admin-add-20-btn">+20 Free Credits</button>
+            <button type="button" class="btn btn-ghost" id="admin-add-120-btn">+120 Free Credits</button>
+          </div>
+        </div>
+
+        <div class="deploy-grid">
+          <!-- UTR ORDERS VERIFICATION -->
+          <div class="panel-box">
+            <div class="section-head" style="margin-bottom:10px;">
+              <div>
+                <h3 class="section-title" style="font-size:18px;">UTR Orders</h3>
+                <p class="section-sub">Verify or reject submitted UTR payments</p>
+              </div>
+              <span class="hud-tag hud-tag-cyan" id="admin-orders-count">0 Orders</span>
+            </div>
+            <div id="admin-orders-list" style="display:flex;flex-direction:column;gap:8px;max-height:360px;overflow-y:auto;"></div>
+          </div>
+
+          <!-- PRICING, ACCESS GATE, QR & SETTINGS -->
+          <div class="panel-box">
+            <h3 class="section-title" style="font-size:18px;margin-bottom:4px;">Pricing, QR &amp; Security</h3>
+            <p class="section-sub" style="margin-bottom:12px;">Update rate, ₹500 access gate, UPI QR, or Admin Password</p>
+
+            <form id="admin-settings-form">
+              <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+                <div>
+                  <label class="field-label" for="adm-rate-input">Rate / Bot (₹)</label>
+                  <input id="adm-rate-input" type="number" min="1" class="input-box font-mono" value="15" />
+                </div>
+                <div>
+                  <label class="field-label" for="adm-access-fee-input">Access Fee (₹)</label>
+                  <input id="adm-access-fee-input" type="number" min="0" class="input-box font-mono" value="500" />
+                </div>
+              </div>
+
+              <label class="field-label" for="adm-gate-select">One-Time Access Gate</label>
+              <select id="adm-gate-select" class="input-box">
+                <option value="on">Enabled (₹500 Popup on First Click)</option>
+                <option value="off">Disabled (Direct Checkout)</option>
+              </select>
+
+              <label class="field-label" for="adm-email-input">Contact Email</label>
+              <input id="adm-email-input" type="email" class="input-box" value="snkgamingpl@gmail.com" />
+
+              <label class="field-label" for="adm-qr-file">Upload New UPI QR (Optional)</label>
+              <input id="adm-qr-file" type="file" accept="image/*" class="input-box" style="padding-top:9px;" />
+
+              <label class="field-label" for="adm-new-pin-input">New Admin Password (Optional)</label>
+              <input id="adm-new-pin-input" type="password" class="input-box font-mono" placeholder="Leave blank to keep current password" />
+
+              <button type="submit" class="btn btn-crimson btn-full">Save Admin Settings</button>
+            </form>
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+
+  <!-- ONE-TIME ₹500 WEBSITE ACCESS POPUP MODAL -->
+  <div id="access-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="access-modal-title">
+    <div class="modal-card">
+      <button type="button" class="modal-close" data-close-modal="access-modal" aria-label="Close">✕</button>
+      <div style="text-align:center;">
+        <span class="hud-tag hud-tag-gold">One-Time Website Access</span>
+        <h3 id="access-modal-title" class="font-display" style="font-size:23px;font-weight:700;margin-top:8px;text-transform:uppercase;">Website Access Required</h3>
+        <p style="font-size:13px;color:#dbe4f2;margin-top:8px;line-height:1.5;">
+          Glory Bot ya Autolike add karne ke liye aapko <strong id="access-fee-inline" class="text-gold-grad">₹500</strong> ka one-time website access lena padega.
+        </p>
+        <p style="font-size:11px;color:var(--muted);margin-top:6px;line-height:1.45;">
+          Pehli baar access unlock hone ke baad aap <strong>4, 8, 12, 16, 120+ Bots</strong> aur <strong>Autolikes</strong> jitna chahen utna add aur buy kar sakte hain.
+        </p>
+        <p id="access-pending-label" style="font-size:11px;color:var(--cyan);margin-top:8px;font-weight:600;"></p>
+      </div>
+
+      <div class="summary-strip" style="margin-top:14px;">
+        <span style="font-size:13px;font-weight:700;">One-Time Access Fee</span>
+        <span id="access-fee-amount" class="text-gold-grad font-display tabular-nums" style="font-size:26px;font-weight:700;">₹500</span>
+      </div>
+
+      <div style="display:flex;flex-direction:column;gap:8px;margin-top:14px;">
+        <button type="button" class="btn btn-gold btn-full" id="access-pay-now-btn">Pay ₹500 via UPI QR &rarr;</button>
+        <button type="button" class="btn btn-ghost btn-full" data-close-modal="access-modal">Cancel</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- SETTINGS MODAL -->
+  <div id="settings-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="settings-title">
+    <div class="modal-card" style="border-color:rgba(34,211,238,0.45);">
+      <button type="button" class="modal-close" data-close-modal="settings-modal" aria-label="Close">✕</button>
+      <h3 id="settings-title" class="font-display" style="font-size:20px;font-weight:700;text-transform:uppercase;margin-bottom:4px;">Command Settings</h3>
+      <p style="font-size:11px;color:var(--muted);margin-bottom:14px;">Edit display username or reset one-time access test lock</p>
+
+      <label class="field-label" for="settings-name-input">Guild / Display Name</label>
+      <input id="settings-name-input" type="text" class="input-box" placeholder="Guild Leader" />
+
+      <div style="display:flex;flex-direction:column;gap:8px;">
+        <button type="button" class="btn btn-crimson btn-full" id="settings-save-btn">Save Profile</button>
+        <button type="button" class="btn btn-ghost btn-full" id="settings-reset-btn">Reset Access Lock &amp; Demo History</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      const STORAGE_KEY = "ffglory_tactical_v4";
+
+      const BOT_PLANS = [
+        { id: "bots-4",  bots: 4,  squads: "1 Squad",  glory: "10–50K Avg Glory",  tier: "Safe Starter",  priceInr: 60,  featured: false },
+        { id: "bots-8",  bots: 8,  squads: "2 Squads", glory: "50–100K Avg Glory", tier: "Double Boost",  priceInr: 120, featured: false },
+        { id: "bots-12", bots: 12, squads: "3 Squads", glory: "100–160K Glory",    tier: "Most Popular",  priceInr: 180, featured: true  },
+        { id: "bots-16", bots: 16, squads: "4 Squads", glory: "160–220K Glory",    tier: "Ultra Push",    priceInr: 240, featured: false },
+        { id: "bots-20", bots: 20, squads: "5 Squads", glory: "220–300K Glory",    tier: "Max Lobby",     priceInr: 300, featured: false }
+      ];
+
+      const LIKE_PLANS = [
+        { id: "like-100", name: "Autolike Starter (100/day)", title: "100 Likes / Day", meta: "Auto-delivered daily · Safe", sub: "30 Days Daily Autolike", badge: "30 Days Active", tag: "Starter", priceInr: 80, featured: false },
+        { id: "like-220", name: "Autolike Max (220/day)", title: "220 Likes / Day", meta: "Maximum daily boost · Hot", sub: "30 Days Priority Autolike", badge: "Priority Queue", tag: "Hot", priceInr: 149, featured: true }
+      ];
+
+      const FAQS = [
+        { q: "How does the ₹500 one-time website access work?", a: "The first time you click any Glory Bot or Autolike plan, a one-time ₹500 website access popup appears. Once unlocked, you can freely buy or add 4, 8, 12, 16, 120+ Glory Bots and Autolikes with no repeat access fee." },
+        { q: "How is bot pricing calculated as I scale up?", a: "Every 4 bots (1 squad) is ₹60 (₹15 per bot): 4 Bots = ₹60, 8 Bots = ₹120, 12 Bots = ₹180, 16 Bots = ₹240, 20 Bots = ₹300, and custom tiers scale up to 200 bots." },
+        { q: "Is my main Free Fire account safe?", a: "Yes. Separate isolated bot accounts enter the guild using only your public Guild ID—your main game login or password is never requested." },
+        { q: "How do I pay and check my order?", a: "Click any tier to open the UPI QR checkout, scan the QR code and pay, then enter your 12-digit UTR to log it into History." }
+      ];
+
+      const SERVER_META = {
+        ind: { symbol: "₹", rate: 1,     label: "India" },
+        id:  { symbol: "$", rate: 0.012, label: "Indonesia" },
+        vn:  { symbol: "$", rate: 0.012, label: "Vietnam" },
+        bd:  { symbol: "৳", rate: 1.45,  label: "Bangladesh" }
+      };
+
+      const defaultState = {
+        username: "Guild Leader",
+        credits: 0,
+        server: "ind",
+        customBots: 24,
+        hasWebsiteAccess: false,
+        vipMode: false,
+        accessGateEnabled: true,
+        accessFeeInr: 500,
+        ratePerBotInr: 15,
+        supportEmail: "snkgamingpl@gmail.com",
+        customQrDataUrl: "",
+        adminPin: "/9906",
+        historyFilter: "all",
+        orders: []
+      };
+
+      let state = loadState();
+      let adminUnlocked = false;
+      let pendingBotAction = null;
+      let lastBrowseTab = "home";
+      let activePayment = {
+        title: "4 GLORY BOTS",
+        subtitle: "1 Squad • Safe Starter",
+        unitPriceInr: 60,
+        qty: 1,
+        allowQty: true,
+        isAccessPass: false,
+        botCredits: 4
+      };
+
+      function loadState() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (!raw) return { ...defaultState };
+          return { ...defaultState, ...JSON.parse(raw) };
+        } catch {
+          return { ...defaultState };
+        }
+      }
+
+      function saveState() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        } catch {}
+      }
+
+      function showToast(msg, type = "info") {
+        const wrap = document.getElementById("toast-wrap");
+        const el = document.createElement("div");
+        el.className = "toast" + (type === "warn" ? " warn" : type === "ok" ? " ok" : "");
+        el.textContent = msg;
+        wrap.appendChild(el);
+        setTimeout(() => {
+          el.style.opacity = "0";
+          el.style.transition = "opacity 0.2s ease";
+          setTimeout(() => el.remove(), 220);
+        }, 2800);
+      }
+
+      function formatAmount(inrAmount) {
+        const meta = SERVER_META[state.server] || SERVER_META.ind;
+        if (state.server === "ind") return "₹" + inrAmount;
+        const val = inrAmount * meta.rate;
+        return meta.symbol + (meta.symbol === "$" ? val.toFixed(2) : Math.round(val));
+      }
+
+      function switchTab(tabKey) {
+        if (tabKey !== "payment") {
+          lastBrowseTab = tabKey;
+        }
+        document.querySelectorAll(".tab-view").forEach(v => v.classList.add("hidden"));
+        const targetId = tabKey === "payment" ? "view-payment" : "tab-" + tabKey;
+        const target = document.getElementById(targetId);
+        if (target) target.classList.remove("hidden");
+
+        const navKey = tabKey === "payment" ? lastBrowseTab : tabKey;
+        document.querySelectorAll("#cmd-nav .cmd-tab").forEach(btn => {
+          btn.classList.toggle("active", btn.dataset.tab === navKey);
+        });
+
+        if (tabKey === "history") renderHistory();
+        if (tabKey === "admin") renderAdmin();
+        window.scrollTo({ top: 0, behavior: "auto" });
+        if (tabKey === "payment" && target && typeof target.scrollIntoView === "function") {
+          try { target.scrollIntoView({ behavior: "smooth", block: "start" }); } catch {}
+        }
+      }
+
+      function handleBotAction(action, triggerEl) {
+        if (state.vipMode) {
+          executeVipFreeAction(action);
+          return;
+        }
+        if (state.accessGateEnabled && !state.hasWebsiteAccess) {
+          pendingBotAction = action;
+          const feeFormatted = formatAmount(Number(state.accessFeeInr) || 500);
+          document.getElementById("access-fee-inline").textContent = feeFormatted;
+          document.getElementById("access-fee-amount").textContent = feeFormatted;
+          document.getElementById("access-pay-now-btn").textContent = `Pay ${feeFormatted} via UPI QR →`;
+          document.getElementById("access-pending-label").textContent = action.title
+            ? `Selected after unlock: ${action.title} (${formatAmount(action.unitPriceInr || 0)})`
+            : "Unlock access once to add unlimited Glory Bots & Autolikes";
+          openModal("access-modal", triggerEl);
+          return;
+        }
+        executeBotAction(action);
+      }
+
+      function executeVipFreeAction(action) {
+        const bots = Number(action.botCredits) || 0;
+        if (bots > 0) state.credits += bots;
+        state.orders.unshift({
+          id: "VIP-" + Date.now(),
+          title: `${action.title || (bots + " GLORY BOTS")} (VIP Free)`,
+          utr: "VIP-FREE-PASS",
+          amountDisplay: "FREE",
+          status: "verified",
+          isAccessPass: false,
+          botCredits: bots,
+          credited: bots > 0,
+          date: new Date().toLocaleString()
+        });
+        saveState();
+        renderProfile();
+        renderAdmin();
+        if (action.type === "launch") {
+          const launchBots = bots || (Number(document.getElementById("deploy-bot-select").value) || 4);
+          const guildId = document.getElementById("guild-id-input").value.trim() || "VIP-GUILD";
+          showToast(`★ VIP FREE: ${launchBots} Bots deployed to #${guildId}!`, "ok");
+        } else if (bots > 0) {
+          showToast(`★ VIP FREE: ${bots} Bot Credits added automatically!`, "ok");
+        } else {
+          showToast(`★ VIP FREE: ${action.title} activated!`, "ok");
+        }
+      }
+
+      function executeBotAction(action) {
+        if (action.type === "buy") {
+          openPaymentPage({
+            title: action.title,
+            subtitle: action.subtitle,
+            unitPriceInr: action.unitPriceInr,
+            qty: 1,
+            allowQty: true,
+            isAccessPass: false,
+            botCredits: action.botCredits || 0
+          });
+        } else if (action.type === "launch") {
+          const guildId = document.getElementById("guild-id-input").value.trim();
+          const bots = Number(document.getElementById("deploy-bot-select").value) || 4;
+          if (!guildId || state.credits < bots) {
+            openPaymentPage({
+              title: `${bots} GLORY BOTS`,
+              subtitle: guildId ? `${bots / 4} Squads • Guild #${guildId}` : `${bots / 4} Squads • Guild Deployment`,
+              unitPriceInr: bots * state.ratePerBotInr,
+              qty: 1,
+              allowQty: true,
+              isAccessPass: false,
+              botCredits: bots
+            });
+            return;
+          }
+          showToast(`🚀 ${bots} Bots queued for Guild #${guildId}!`, "ok");
+        }
+      }
+
+      function renderTiersGrid() {
+        const grid = document.getElementById("tiers-grid");
+        const rate = Number(state.ratePerBotInr) || 15;
+        const cardsHtml = BOT_PLANS.map(plan => {
+          const priceInr = plan.bots * rate;
+          return `
+          <button type="button" class="tier-card ${plan.featured ? "featured" : ""}" data-plan-id="${plan.id}">
+            <div class="tier-top">
+              <div>
+                <span class="hud-tag ${state.vipMode ? "hud-tag-gold" : plan.featured ? "hud-tag-gold" : "hud-tag-red"}" style="margin-bottom:6px;display:inline-block;">${state.vipMode ? "★ VIP FREE" : plan.tier}</span>
+                <div class="tier-bot-count">${plan.bots} GLORY BOTS</div>
+                <div class="tier-meta">${plan.squads} • ${plan.glory}</div>
+              </div>
+              <div class="tier-price-box">
+                <div class="tier-price text-gold-grad tabular-nums">${state.vipMode ? "FREE" : formatAmount(priceInr)}</div>
+                <div class="tier-rate">${state.vipMode ? `<span style="text-decoration:line-through;">${formatAmount(priceInr)}</span>` : `${formatAmount(rate)}/bot`}</div>
+              </div>
+            </div>
+            <div class="tier-specs">
+              <span>${state.vipMode ? "Instant VIP Unlock" : (!state.hasWebsiteAccess && state.accessGateEnabled ? "Requires ₹500 1st Access" : "Instant UPI QR")}</span>
+              <span class="tier-action-pill">${state.vipMode ? "Claim Free" : "Select Tier"} &rarr;</span>
+            </div>
+          </button>
+        `;
+        }).join("");
+
+        const customPrice = state.customBots * rate;
+        const customCardHtml = `
+          <div class="custom-scale-card" id="custom-scale-card">
+            <div class="tier-top">
+              <div>
+                <span class="hud-tag hud-tag-cyan" style="margin-bottom:6px;display:inline-block;">Custom Scale</span>
+                <div class="tier-bot-count" id="scale-bots-title">${state.customBots} BOTS</div>
+                <div class="tier-meta" id="scale-squads-sub">${state.customBots / 4} Squads • +${formatAmount(rate * 4)} per +4 Bots</div>
+              </div>
+              <div class="tier-price-box">
+                <div class="tier-price text-gold-grad tabular-nums" id="scale-price-label">${state.vipMode ? "FREE" : formatAmount(customPrice)}</div>
+                <div class="stepper" style="margin-top:6px;">
+                  <button type="button" class="step-btn" id="scale-minus" aria-label="Decrease bots">−</button>
+                  <span class="step-val tabular-nums" id="scale-bots-label">${state.customBots}B</span>
+                  <button type="button" class="step-btn" id="scale-plus" aria-label="Increase bots">+</button>
+                </div>
+              </div>
+            </div>
+            <div class="preset-row" id="scale-preset-chips">
+              <button type="button" class="preset-chip ${state.customBots === 24 ? "active" : ""}" data-bots="24">24B</button>
+              <button type="button" class="preset-chip ${state.customBots === 40 ? "active" : ""}" data-bots="40">40B</button>
+              <button type="button" class="preset-chip ${state.customBots === 80 ? "active" : ""}" data-bots="80">80B</button>
+              <button type="button" class="preset-chip ${state.customBots === 120 ? "active" : ""}" data-bots="120">120B</button>
+            </div>
+            <button type="button" class="btn btn-crimson btn-full" style="height:38px;font-size:13px;" id="scale-buy-btn">${state.vipMode ? `Claim ${state.customBots} Bots FREE` : `Select ${state.customBots} Bots · ${formatAmount(customPrice)}`}</button>
+          </div>
+        `;
+
+        grid.innerHTML = cardsHtml + customCardHtml;
+
+        grid.querySelectorAll(".tier-card").forEach(btn => {
+          btn.addEventListener("click", () => {
+            const plan = BOT_PLANS.find(p => p.id === btn.dataset.planId);
+            if (!plan) return;
+            handleBotAction({
+              type: "buy",
+              title: `${plan.bots} GLORY BOTS`,
+              subtitle: `${plan.squads} • ${plan.tier}`,
+              unitPriceInr: plan.bots * rate,
+              botCredits: plan.bots
+            }, btn);
+          });
+        });
+
+        document.getElementById("scale-minus").addEventListener("click", () => {
+          state.customBots = Math.max(4, state.customBots - 4);
+          saveState();
+          renderTiersGrid();
+        });
+        document.getElementById("scale-plus").addEventListener("click", () => {
+          state.customBots = Math.min(200, state.customBots + 4);
+          saveState();
+          renderTiersGrid();
+        });
+        document.querySelectorAll("#scale-preset-chips .preset-chip").forEach(chip => {
+          chip.addEventListener("click", () => {
+            state.customBots = Number(chip.dataset.bots) || 24;
+            saveState();
+            renderTiersGrid();
+          });
+        });
+        const scaleBuyBtn = document.getElementById("scale-buy-btn");
+        scaleBuyBtn.addEventListener("click", () => {
+          const priceInr = state.customBots * rate;
+          handleBotAction({
+            type: "buy",
+            title: `${state.customBots} GLORY BOTS`,
+            subtitle: `${state.customBots / 4} Squads • Custom Scaled Tier`,
+            unitPriceInr: priceInr,
+            botCredits: state.customBots
+          }, scaleBuyBtn);
+        });
+      }
+
+      function renderAutolikesGrid() {
+        const grid = document.getElementById("likes-grid");
+        const tabTag = document.getElementById("likes-tab-tag");
+        if (tabTag) tabTag.textContent = state.vipMode ? "VIP FREE" : "Hot";
+        grid.innerHTML = LIKE_PLANS.map(plan => `
+          <button type="button" class="tier-card ${plan.featured ? "featured" : ""}" data-like-id="${plan.id}">
+            <div class="tier-top">
+              <div>
+                <span class="hud-tag ${state.vipMode ? "hud-tag-gold" : plan.featured ? "hud-tag-gold" : "hud-tag-cyan"}" style="margin-bottom:6px;display:inline-block;">${state.vipMode ? "★ VIP FREE" : plan.tag}</span>
+                <div class="tier-bot-count">${plan.title}</div>
+                <div class="tier-meta">${plan.meta}</div>
+              </div>
+              <div class="tier-price-box">
+                <div class="tier-price text-gold-grad tabular-nums">${state.vipMode ? "FREE" : formatAmount(plan.priceInr)}</div>
+                ${state.vipMode ? `<div class="tier-rate"><span style="text-decoration:line-through;">${formatAmount(plan.priceInr)}</span></div>` : ""}
+              </div>
+            </div>
+            <div class="tier-specs">
+              <span>${state.vipMode ? "Instant VIP Unlock" : (!state.hasWebsiteAccess && state.accessGateEnabled ? "Requires ₹500 1st Access" : plan.badge)}</span>
+              <span class="tier-action-pill">${state.vipMode ? "Claim Free" : "Select Plan"} &rarr;</span>
+            </div>
+          </button>
+        `).join("");
+
+        grid.querySelectorAll("[data-like-id]").forEach(btn => {
+          btn.addEventListener("click", () => {
+            const plan = LIKE_PLANS.find(p => p.id === btn.dataset.likeId);
+            if (!plan) return;
+            const uid = document.getElementById("likes-uid-input").value.trim();
+            handleBotAction({
+              type: "buy",
+              title: plan.name,
+              subtitle: uid ? `UID: ${uid} • ${plan.sub}` : plan.sub,
+              unitPriceInr: plan.priceInr,
+              botCredits: 0
+            }, btn);
+          });
+        });
+      }
+
+      function renderProfile() {
+        const name = state.username || "Guild Leader";
+        document.getElementById("hud-credits-val").textContent = state.credits;
+        document.getElementById("settings-name-input").value = name;
+
+        const vipChip = document.getElementById("vip-status-chip");
+        vipChip.classList.toggle("hidden", !state.vipMode);
+        if (state.vipMode) vipChip.classList.add("vip-on");
+
+        const heroBadge = document.getElementById("hero-access-badge");
+        const deployChip = document.getElementById("deploy-status-chip");
+        if (state.vipMode) {
+          heroBadge.textContent = "★ VIP FREE ACCESS ACTIVE";
+          heroBadge.className = "hud-tag hud-tag-gold";
+          deployChip.textContent = "VIP Free";
+        } else if (state.hasWebsiteAccess) {
+          heroBadge.textContent = "Access: Unlocked";
+          heroBadge.className = "hud-tag hud-tag-green";
+          deployChip.textContent = "Unlocked";
+        } else {
+          heroBadge.textContent = state.accessGateEnabled ? "₹500 Access Gate" : "Direct Mode";
+          heroBadge.className = "hud-tag hud-tag-cyan";
+          deployChip.textContent = "Ready";
+        }
+
+        // Sync QR and Contact Email
+        const qrImg = document.getElementById("user-qr-img");
+        if (qrImg && state.customQrDataUrl) qrImg.src = state.customQrDataUrl;
+        const emailText = document.getElementById("support-email-text");
+        const emailLink = document.getElementById("contact-mailto-link");
+        const supportEmail = state.supportEmail || "snkgamingpl@gmail.com";
+        if (emailText) emailText.textContent = supportEmail;
+        if (emailLink) emailLink.href = "mailto:" + supportEmail;
+      }
+
+      function renderAdmin() {
+        const lockEl = document.getElementById("admin-lock-screen");
+        const dashEl = document.getElementById("admin-dashboard");
+        lockEl.classList.toggle("hidden", adminUnlocked);
+        dashEl.classList.toggle("hidden", !adminUnlocked);
+        if (!adminUnlocked) return;
+
+        const vipBadge = document.getElementById("admin-vip-badge");
+        const vipBtn = document.getElementById("admin-vip-toggle-btn");
+        vipBadge.textContent = state.vipMode ? "VIP Free Access: ON (All Free)" : "VIP Free Access: OFF";
+        vipBadge.className = "hud-tag " + (state.vipMode ? "hud-tag-green" : "hud-tag-gold");
+        vipBtn.textContent = state.vipMode ? "Disable VIP Free Mode" : "Enable VIP Free Mode";
+
+        document.getElementById("adm-rate-input").value = state.ratePerBotInr;
+        document.getElementById("adm-access-fee-input").value = state.accessFeeInr;
+        document.getElementById("adm-gate-select").value = state.accessGateEnabled ? "on" : "off";
+        document.getElementById("adm-email-input").value = state.supportEmail;
+
+        document.getElementById("admin-orders-count").textContent = state.orders.length + " Orders";
+        const list = document.getElementById("admin-orders-list");
+        if (state.orders.length === 0) {
+          list.innerHTML = `<div style="padding:20px;text-align:center;color:var(--muted);font-size:12px;">No UTR orders submitted yet.</div>`;
+          return;
+        }
+        list.innerHTML = state.orders.map(o => `
+          <div class="history-item">
+            <div style="min-width:0;">
+              <div style="font-size:12px;font-weight:700;">${escapeHtml(o.title)}</div>
+              <div style="font-size:10px;color:var(--muted);margin-top:2px;">UTR: <span class="font-mono">${escapeHtml(o.utr)}</span> · ${escapeHtml(o.amountDisplay)}</div>
+            </div>
+            <div style="display:flex;align-items:center;gap:6px;flex-shrink:0;">
+              <span class="hud-tag ${o.status === "verified" ? "hud-tag-green" : o.status === "rejected" ? "hud-tag-red" : "hud-tag-gold"}">${escapeHtml(o.status)}</span>
+              ${o.status === "pending" ? `
+                <button type="button" class="btn btn-gold" style="height:28px;padding:0 9px;font-size:11px;" data-verify-id="${escapeHtml(o.id)}">✓ Verify</button>
+                <button type="button" class="btn btn-ghost" style="height:28px;padding:0 9px;font-size:11px;" data-reject-id="${escapeHtml(o.id)}">✕</button>
+              ` : ""}
+            </div>
+          </div>
+        `).join("");
+
+        list.querySelectorAll("[data-verify-id]").forEach(btn => {
+          btn.addEventListener("click", () => {
+            const ord = state.orders.find(x => x.id === btn.dataset.verifyId);
+            if (!ord) return;
+            ord.status = "verified";
+            if (ord.isAccessPass) state.hasWebsiteAccess = true;
+            if (!ord.credited && ord.botCredits > 0) {
+              state.credits += ord.botCredits;
+              ord.credited = true;
+            }
+            saveState();
+            renderProfile();
+            renderAdmin();
+            renderHistory();
+            showToast("Order verified!", "ok");
+          });
+        });
+
+        list.querySelectorAll("[data-reject-id]").forEach(btn => {
+          btn.addEventListener("click", () => {
+            const ord = state.orders.find(x => x.id === btn.dataset.rejectId);
+            if (!ord) return;
+            ord.status = "rejected";
+            saveState();
+            renderAdmin();
+            renderHistory();
+            showToast("Order rejected", "warn");
+          });
+        });
+      }
+
+      function renderFaqs() {
+        const container = document.getElementById("faq-list");
+        container.innerHTML = FAQS.map((f, idx) => `
+          <div class="faq-item">
+            <button type="button" class="faq-q" data-faq-idx="${idx}">
+              <span>${escapeHtml(f.q)}</span>
+              <span style="color:var(--crimson);">+</span>
+            </button>
+            <div class="faq-a ${idx === 0 ? "" : "hidden"}">${escapeHtml(f.a)}</div>
+          </div>
+        `).join("");
+
+        container.querySelectorAll(".faq-q").forEach(btn => {
+          btn.addEventListener("click", () => {
+            const ans = btn.nextElementSibling;
+            if (ans) ans.classList.toggle("hidden");
+          });
+        });
+      }
+
+      function renderHistory() {
+        const list = document.getElementById("history-list");
+        const filtered = state.orders.filter(o =>
+          state.historyFilter === "all" ? true : o.status === state.historyFilter
+        );
+
+        if (filtered.length === 0) {
+          list.innerHTML = `<div style="text-align:center;padding:28px 12px;color:var(--muted);font-size:12px;">No ${state.historyFilter === "all" ? "" : state.historyFilter + " "}orders yet. Select a bot tier to pay via UPI QR.</div>`;
+          return;
+        }
+
+        list.innerHTML = filtered.map(o => `
+          <div class="history-item">
+            <div>
+              <div style="font-size:13px;font-weight:700;">${escapeHtml(o.title)}</div>
+              <div style="font-size:11px;color:var(--muted);margin-top:2px;">UTR: <span class="font-mono">${escapeHtml(o.utr)}</span> • ${escapeHtml(o.date)}</div>
+            </div>
+            <div style="text-align:right;">
+              <div class="text-gold-grad font-display tabular-nums" style="font-size:18px;font-weight:700;">${escapeHtml(o.amountDisplay)}</div>
+              <span class="hud-tag ${o.status === "verified" ? "hud-tag-green" : "hud-tag-gold"}" style="margin-top:4px;display:inline-block;">${o.status === "verified" ? "Verified" : "Pending"}</span>
+            </div>
+          </div>
+        `).join("");
+      }
+
+      function escapeHtml(str) {
+        return String(str).replace(/[&<>"']/g, s => ({
+          "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+        }[s]));
+      }
+
+      function openModal(id, triggerEl) {
+        const el = document.getElementById(id);
+        if (!el) return;
+        el.classList.remove("hidden");
+        const card = el.querySelector(".modal-card");
+        if (card) {
+          const vh = window.innerHeight || 0;
+          const docH = (document.documentElement && document.documentElement.scrollHeight) || vh;
+          // Inside auto-expanding inline html_app WebViews, vh > 1050 spans the whole document height.
+          // Anchor the floating popup right near the tapped card instead of halfway down the tall container.
+          if (vh > 1050) {
+            el.style.alignItems = "flex-start";
+            let topPx = 120;
+            if (triggerEl && typeof triggerEl.getBoundingClientRect === "function") {
+              const r = triggerEl.getBoundingClientRect();
+              topPx = Math.round(r.top - 90);
+            }
+            const maxTop = Math.max(24, docH - 440);
+            card.style.marginTop = Math.max(24, Math.min(maxTop, topPx)) + "px";
+          } else {
+            el.style.alignItems = "center";
+            card.style.marginTop = "";
+          }
+          if (typeof card.scrollIntoView === "function") {
+            try { card.scrollIntoView({ behavior: "smooth", block: "center" }); } catch {}
+          }
+        }
+      }
+      function closeModal(id) {
+        const el = document.getElementById(id);
+        if (el) el.classList.add("hidden");
+      }
+
+      function openPaymentPage(config) {
+        activePayment = { ...config };
+        document.getElementById("pay-page-heading").textContent = activePayment.isAccessPass
+          ? `One-Time Website Access (${formatAmount(activePayment.unitPriceInr)})`
+          : "Complete Payment";
+        document.getElementById("pay-summary-label").textContent = activePayment.title;
+        document.getElementById("pay-plan-name").textContent = activePayment.title;
+        document.getElementById("pay-item-subtitle").textContent = activePayment.subtitle;
+        document.getElementById("pay-qty-wrap").classList.toggle("hidden", !activePayment.allowQty);
+        document.getElementById("utr-input").value = "";
+        updatePaymentTotal();
+        switchTab("payment");
+      }
+
+      function updatePaymentTotal() {
+        const totalInr = activePayment.unitPriceInr * activePayment.qty;
+        document.getElementById("pay-qty-val").textContent = activePayment.qty + "x";
+        document.getElementById("pay-unit-note").textContent = formatAmount(activePayment.unitPriceInr) + " per pack";
+        document.getElementById("pay-total-amount").textContent = formatAmount(totalInr);
+      }
+
+      // Navigation tabs
+      document.querySelectorAll("[data-tab]").forEach(btn => {
+        btn.addEventListener("click", () => switchTab(btn.dataset.tab));
+      });
+      document.getElementById("pay-back-btn").addEventListener("click", () => switchTab(lastBrowseTab || "home"));
+
+      // Modal close listeners
+      document.querySelectorAll("[data-close-modal]").forEach(btn => {
+        btn.addEventListener("click", () => closeModal(btn.dataset.closeModal));
+      });
+      document.querySelectorAll(".modal-backdrop").forEach(backdrop => {
+        backdrop.addEventListener("click", e => {
+          if (e.target === backdrop) closeModal(backdrop.id);
+        });
+      });
+
+      // Region pill switcher
+      document.querySelectorAll("#region-pills .region-pill").forEach(pill => {
+        pill.addEventListener("click", () => {
+          state.server = pill.dataset.server || "ind";
+          saveState();
+          document.querySelectorAll("#region-pills .region-pill").forEach(p => p.classList.toggle("active", p === pill));
+          renderTiersGrid();
+          renderAutolikesGrid();
+        });
+      });
+
+      // Hero quick jumps
+      document.getElementById("jump-tiers-btn").addEventListener("click", () => {
+        document.getElementById("tiers-section").scrollIntoView({ behavior: "smooth", block: "start" });
+      });
+      document.getElementById("jump-deploy-btn").addEventListener("click", () => {
+        document.getElementById("deploy-section").scrollIntoView({ behavior: "smooth", block: "start" });
+      });
+      document.getElementById("hud-credits-btn").addEventListener("click", () => {
+        switchTab("home");
+        document.getElementById("tiers-section").scrollIntoView({ behavior: "smooth", block: "start" });
+      });
+
+      // Deployment buttons -> trigger one-time ₹500 check on first click
+      const deployAddBtn = document.getElementById("deploy-add-btn");
+      deployAddBtn.addEventListener("click", () => {
+        const bots = Number(document.getElementById("deploy-bot-select").value) || 4;
+        handleBotAction({
+          type: "buy",
+          title: `${bots} GLORY BOTS`,
+          subtitle: `${bots / 4} Squads • Bot Squad Add`,
+          unitPriceInr: bots * state.ratePerBotInr,
+          botCredits: bots
+        }, deployAddBtn);
+      });
+      const deployLaunchBtn = document.getElementById("deploy-launch-btn");
+      deployLaunchBtn.addEventListener("click", () => {
+        const bots = Number(document.getElementById("deploy-bot-select").value) || 4;
+        handleBotAction({
+          type: "launch",
+          title: `${bots} GLORY BOTS`,
+          unitPriceInr: bots * state.ratePerBotInr,
+          botCredits: bots
+        }, deployLaunchBtn);
+      });
+
+      // One-Time ₹500 Access Popup Pay CTA -> Closes popup & opens UPI QR checkout
+      document.getElementById("access-pay-now-btn").addEventListener("click", () => {
+        closeModal("access-modal");
+        const feeInr = Number(state.accessFeeInr) || 500;
+        openPaymentPage({
+          title: "One-Time Website Access",
+          subtitle: "Unlock unlimited Glory Bots (4–120+) & Autolikes",
+          unitPriceInr: feeInr,
+          qty: 1,
+          allowQty: false,
+          isAccessPass: true,
+          botCredits: 0
+        });
+      });
+
+      // Payment qty stepper
+      document.getElementById("pay-qty-minus").addEventListener("click", () => {
+        activePayment.qty = Math.max(1, activePayment.qty - 1);
+        updatePaymentTotal();
+      });
+      document.getElementById("pay-qty-plus").addEventListener("click", () => {
+        activePayment.qty = Math.min(20, activePayment.qty + 1);
+        updatePaymentTotal();
+      });
+
+      // Submit UTR payment
+      document.getElementById("payment-submit-form").addEventListener("submit", e => {
+        e.preventDefault();
+        const utr = document.getElementById("utr-input").value.trim();
+        if (utr.length < 6) {
+          showToast("Please enter a valid UTR / Transaction ID", "warn");
+          return;
+        }
+        const totalInr = activePayment.unitPriceInr * activePayment.qty;
+        state.orders.unshift({
+          id: "ORD-" + Date.now(),
+          title: activePayment.allowQty && activePayment.qty > 1
+            ? `${activePayment.title} (${activePayment.qty}x)`
+            : activePayment.title,
+          utr,
+          amountDisplay: formatAmount(totalInr),
+          status: activePayment.isAccessPass ? "verified" : "pending",
+          isAccessPass: activePayment.isAccessPass,
+          botCredits: activePayment.botCredits * activePayment.qty,
+          credited: !activePayment.isAccessPass && activePayment.botCredits > 0,
+          date: new Date().toLocaleString()
+        });
+
+        if (activePayment.isAccessPass) {
+          state.hasWebsiteAccess = true;
+          saveState();
+          renderProfile();
+          renderTiersGrid();
+          renderAutolikesGrid();
+          renderAdmin();
+          showToast("Website Access unlocked! Ab aap jitne chahen utne bots add kar sakte hain.", "ok");
+          const next = pendingBotAction;
+          pendingBotAction = null;
+          if (next) {
+            executeBotAction(next);
+          } else {
+            switchTab("home");
+          }
+          return;
+        }
+
+        if (activePayment.botCredits > 0) {
+          state.credits += activePayment.botCredits * activePayment.qty;
+        }
+        saveState();
+        renderProfile();
+        renderAdmin();
+        switchTab("history");
+        showToast("Payment submitted! Order added to History.", "ok");
+      });
+
+      // Contact Email copy
+      document.getElementById("copy-email-btn").addEventListener("click", async () => {
+        const email = state.supportEmail || "snkgamingpl@gmail.com";
+        try {
+          await navigator.clipboard.writeText(email);
+          showToast("Copied: " + email, "ok");
+        } catch {
+          showToast("Email: " + email, "info");
+        }
+      });
+
+      function isAdminPinValid(entered) {
+        const clean = String(entered || "").trim();
+        const norm = clean.toLowerCase().replace(/\s+/g, "");
+        const current = String(state.adminPin || "/9906").trim();
+        const defaultAliases = new Set(["/9906", "slash9906", "slesh9906"]);
+        if (defaultAliases.has(current.toLowerCase().replace(/\s+/g, ""))) {
+          return defaultAliases.has(norm);
+        }
+        return clean === current;
+      }
+
+      // Admin login & controls
+      document.getElementById("toggle-admin-pin-btn").addEventListener("click", () => {
+        const inp = document.getElementById("admin-pin-input");
+        const btn = document.getElementById("toggle-admin-pin-btn");
+        const show = inp.type === "password";
+        inp.type = show ? "text" : "password";
+        btn.textContent = show ? "Hide" : "Show";
+      });
+
+      document.getElementById("admin-login-form").addEventListener("submit", e => {
+        e.preventDefault();
+        const pin = document.getElementById("admin-pin-input").value;
+        const err = document.getElementById("admin-login-error");
+        if (!isAdminPinValid(pin)) {
+          err.classList.remove("hidden");
+          return;
+        }
+        err.classList.add("hidden");
+        document.getElementById("admin-pin-input").value = "";
+        adminUnlocked = true;
+        renderAdmin();
+        showToast("Admin Panel Unlocked", "ok");
+      });
+
+      document.getElementById("admin-lock-btn").addEventListener("click", () => {
+        adminUnlocked = false;
+        renderAdmin();
+        showToast("Admin Panel Locked", "info");
+      });
+
+      document.getElementById("admin-vip-toggle-btn").addEventListener("click", () => {
+        state.vipMode = !state.vipMode;
+        if (state.vipMode) state.hasWebsiteAccess = true;
+        saveState();
+        renderProfile();
+        renderTiersGrid();
+        renderAutolikesGrid();
+        renderAdmin();
+        showToast(state.vipMode ? "★ VIP Free Access Enabled — Sab Free!" : "VIP Free Mode Disabled", state.vipMode ? "ok" : "info");
+      });
+
+      document.getElementById("admin-unlock-access-btn").addEventListener("click", () => {
+        state.hasWebsiteAccess = true;
+        saveState();
+        renderProfile();
+        renderTiersGrid();
+        renderAutolikesGrid();
+        showToast("Website Access manually unlocked", "ok");
+      });
+      document.getElementById("admin-add-20-btn").addEventListener("click", () => {
+        state.credits += 20;
+        saveState();
+        renderProfile();
+        showToast("+20 Free Bot Credits added", "ok");
+      });
+      document.getElementById("admin-add-120-btn").addEventListener("click", () => {
+        state.credits += 120;
+        saveState();
+        renderProfile();
+        showToast("+120 Free Bot Credits added", "ok");
+      });
+
+      document.getElementById("adm-qr-file").addEventListener("change", e => {
+        const file = e.target.files && e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+          state.customQrDataUrl = String(reader.result || "");
+          saveState();
+          renderProfile();
+          showToast("Custom QR updated!", "ok");
+        };
+        reader.readAsDataURL(file);
+      });
+
+      document.getElementById("admin-settings-form").addEventListener("submit", e => {
+        e.preventDefault();
+        state.ratePerBotInr = Math.max(1, Number(document.getElementById("adm-rate-input").value) || 15);
+        state.accessFeeInr = Math.max(0, Number(document.getElementById("adm-access-fee-input").value) || 500);
+        state.accessGateEnabled = document.getElementById("adm-gate-select").value === "on";
+        state.supportEmail = document.getElementById("adm-email-input").value.trim() || "snkgamingpl@gmail.com";
+        const newPin = document.getElementById("adm-new-pin-input").value.trim();
+        if (newPin.length >= 4) {
+          state.adminPin = newPin;
+          document.getElementById("adm-new-pin-input").value = "";
+        }
+        saveState();
+        renderProfile();
+        renderTiersGrid();
+        renderAutolikesGrid();
+        renderAdmin();
+        showToast("Admin configuration saved", "ok");
+      });
+
+      // History filters
+      document.querySelectorAll("#history-filters .filter-pill").forEach(btn => {
+        btn.addEventListener("click", () => {
+          document.querySelectorAll("#history-filters .filter-pill").forEach(p => p.classList.remove("active"));
+          btn.classList.add("active");
+          state.historyFilter = btn.dataset.filter;
+          renderHistory();
+        });
+      });
+
+      // Coupons
+      document.getElementById("redeem-coupon-btn").addEventListener("click", () => {
+        const code = document.getElementById("coupon-code-input").value.trim();
+        if (!code) { showToast("Enter a coupon code first", "warn"); return; }
+        showToast("Coupon check submitted: " + code.toUpperCase(), "info");
+      });
+      document.getElementById("create-coupon-btn").addEventListener("click", () => {
+        if (state.credits < 1) { showToast("Add bot credits first to generate a coupon", "warn"); return; }
+        showToast("Coupon generator ready", "ok");
+      });
+
+      // Settings modal
+      const openSettingsBtn = document.getElementById("open-settings-btn");
+      openSettingsBtn.addEventListener("click", () => openModal("settings-modal", openSettingsBtn));
+      document.getElementById("settings-save-btn").addEventListener("click", () => {
+        state.username = document.getElementById("settings-name-input").value.trim() || "Guild Leader";
+        saveState();
+        renderProfile();
+        closeModal("settings-modal");
+        showToast("Profile updated", "ok");
+      });
+      document.getElementById("settings-reset-btn").addEventListener("click", () => {
+        state = { ...defaultState };
+        saveState();
+        renderProfile();
+        renderTiersGrid();
+        renderAutolikesGrid();
+        renderHistory();
+        closeModal("settings-modal");
+        showToast("Access lock & demo history reset", "info");
+      });
+
+      // Init
+      renderProfile();
+      renderTiersGrid();
+      renderAutolikesGrid();
+      renderFaqs();
+      renderHistory();
+    })();
+  </script>
+</body>
+</html>
