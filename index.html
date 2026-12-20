@@ -1032,6 +1032,7 @@
           <h1 class="hero-h1">Free Fire <span class="text-gold-grad">Guild Glory</span> Bot Command</h1>
           <p class="hero-p">Separate automated bot squads that grind guild glory without touching your main ID. Pick 4, 8, 12, 16, 20, or scale up to 200 bots.</p>
           <div class="hero-cta-row">
+            <button type="button" class="btn btn-gold" id="jump-credits-btn">Buy Credits</button>
             <button type="button" class="btn btn-crimson" id="jump-tiers-btn">Select Bot Tier</button>
             <button type="button" class="btn btn-ghost" id="jump-deploy-btn">Deploy to Guild</button>
           </div>
@@ -1039,9 +1040,9 @@
 
         <div class="telemetry-bento">
           <div class="tele-card">
-            <span class="tele-label">Squad Rate</span>
-            <span class="tele-val text-gold-grad tabular-nums">₹60 <small style="font-size:13px;color:var(--muted);">/ 4 Bots</small></span>
-            <span class="tele-sub">₹15 per glory bot</span>
+            <span class="tele-label">Credit Rate</span>
+            <span class="tele-val text-gold-grad tabular-nums">1 Cr = ₹1</span>
+            <span class="tele-sub">60 Credits / 4 Bots (₹60)</span>
           </div>
           <div class="tele-card">
             <span class="tele-label">Engine Uptime</span>
@@ -1061,12 +1062,46 @@
         </div>
       </div>
 
+      <!-- WALLET CREDITS SECTION (1 Credit = ₹1) -->
+      <div class="panel-box" id="credits-section" style="margin-bottom:22px;border-color:rgba(34,211,238,0.45);">
+        <div class="section-head" style="margin-bottom:10px;">
+          <div>
+            <span class="hud-tag hud-tag-cyan">Wallet Credits · 1 Credit = ₹1</span>
+            <h2 class="section-title" style="margin-top:6px;">Buy <span class="text-gold-grad">Bot Credits</span></h2>
+            <p class="section-sub">Pehle UPI QR se Credits kharidein (UTR submit karein), phir unhi Credits se bina QR ke Guild Bots &amp; Autolikes buy karein.</p>
+          </div>
+          <div style="text-align:right;padding:8px 12px;border-radius:10px;background:var(--bg-tile);border:1px solid var(--border-strong);">
+            <div style="font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:0.08em;">Available Balance</div>
+            <div class="font-display text-gold-grad tabular-nums" style="font-size:24px;font-weight:700;line-height:1.1;"><span id="wallet-balance-val">0</span> <small style="font-size:12px;">Credits</small></div>
+          </div>
+        </div>
+
+        <div class="preset-row" id="credit-pack-chips" style="margin-bottom:12px;">
+          <button type="button" class="preset-chip active" data-credit-pack="60">60 Cr · ₹60 (4 Bots)</button>
+          <button type="button" class="preset-chip" data-credit-pack="120">120 Cr · ₹120 (8 Bots)</button>
+          <button type="button" class="preset-chip" data-credit-pack="180">180 Cr · ₹180 (12 Bots)</button>
+          <button type="button" class="preset-chip" data-credit-pack="240">240 Cr · ₹240 (16 Bots)</button>
+          <button type="button" class="preset-chip" data-credit-pack="300">300 Cr · ₹300 (20 Bots)</button>
+          <button type="button" class="preset-chip" data-credit-pack="500">500 Cr · ₹500</button>
+          <button type="button" class="preset-chip" data-credit-pack="1800">1800 Cr · ₹1800 (120 Bots)</button>
+        </div>
+
+        <div class="slot-flex">
+          <div style="flex:1;min-width:140px;">
+            <label class="field-label" for="buy-credits-input">Custom Credits Amount (1 Credit = ₹1)</label>
+            <input id="buy-credits-input" type="number" min="15" step="1" class="input-box font-mono" style="margin-bottom:0;" value="60" placeholder="Enter credits (min 15)" />
+          </div>
+          <button type="button" class="btn btn-gold" id="buy-credits-btn" style="height:42px;align-self:flex-end;">Buy 60 Credits (₹60) &rarr;</button>
+        </div>
+        <div id="buy-credits-calc" style="font-size:11px;color:var(--cyan);margin-top:8px;">Calculation: 60 Credits = ₹60 &bull; Enough for 4 Glory Bots (15 Credits / bot)</div>
+      </div>
+
       <!-- ZONE 2: BOT TIERS MATRIX -->
       <div id="tiers-section" style="margin-bottom:22px;">
         <div class="section-head">
           <div>
             <h2 class="section-title">Choose Your <span class="text-crimson-grad">Bot Squad Tier</span></h2>
-            <p class="section-sub">Tap any tier below — ₹60 per 4 bots, scaling linearly</p>
+            <p class="section-sub">Credits se instant bot deploy karein — 60 Credits (₹60) per 4 bots, scaling linearly</p>
           </div>
           <div class="region-pills" id="region-pills">
             <button type="button" class="region-pill active" data-server="ind">🇮🇳 India (₹)</button>
@@ -1092,6 +1127,7 @@
 
           <label class="field-label" for="guild-id-input">Target Guild ID</label>
           <input id="guild-id-input" type="text" inputmode="numeric" class="input-box font-mono" placeholder="Enter Free Fire Guild ID (e.g. 3048291042)" />
+          <p style="font-size:11px;color:#34d399;margin:-4px 0 10px;">Note: Bot add karne ke liye kripya apne guild ko default setting mei rakhe.</p>
 
           <label class="field-label" for="deploy-server-select">Game Server</label>
           <select id="deploy-server-select" class="input-box">
@@ -1102,25 +1138,25 @@
             <option value="bd">🇧🇩 Bangladesh (৳)</option>
           </select>
 
-          <label class="field-label" for="deploy-bot-select">Bot Squad Count</label>
+          <label class="field-label" for="deploy-bot-select">Bot Squad Count (Paid via Credits)</label>
           <div class="slot-flex">
             <select id="deploy-bot-select" class="input-box">
-              <option value="4">4 Bots — ₹60 (1 Squad)</option>
-              <option value="8">8 Bots — ₹120 (2 Squads)</option>
-              <option value="12">12 Bots — ₹180 (3 Squads)</option>
-              <option value="16">16 Bots — ₹240 (4 Squads)</option>
-              <option value="20">20 Bots — ₹300 (5 Squads)</option>
-              <option value="120">120 Bots — ₹1800 (30 Squads)</option>
+              <option value="4">4 Bots — 60 Credits (₹60)</option>
+              <option value="8">8 Bots — 120 Credits (₹120)</option>
+              <option value="12">12 Bots — 180 Credits (₹180)</option>
+              <option value="16">16 Bots — 240 Credits (₹240)</option>
+              <option value="20">20 Bots — 300 Credits (₹300)</option>
+              <option value="120">120 Bots — 1800 Credits (₹1800)</option>
             </select>
-            <button type="button" class="btn btn-gold" id="deploy-add-btn" style="height:42px;">+ Add Bots</button>
+            <button type="button" class="btn btn-gold" id="deploy-add-btn" style="height:42px;">Use Credits</button>
           </div>
 
-          <button type="button" class="btn btn-crimson btn-full" id="deploy-launch-btn">Launch Bot Squad</button>
+          <button type="button" class="btn btn-crimson btn-full" id="deploy-launch-btn">Deploy Bot Squad with Credits</button>
         </div>
 
         <div class="panel-box">
-          <h2 class="section-title" style="font-size:19px;">How <span class="text-crimson-grad">Deployment Works</span></h2>
-          <p class="section-sub">Clean 4-step workflow from access unlock to live guild points</p>
+          <h2 class="section-title" style="font-size:19px;">How <span class="text-crimson-grad">Credits &amp; Deployment</span> Work</h2>
+          <p class="section-sub">Clean 4-step workflow from credit top-up to live guild points</p>
 
           <div class="steps-list">
             <div class="step-row">
@@ -1133,22 +1169,22 @@
             <div class="step-row">
               <span class="step-num">02</span>
               <div>
-                <div style="font-size:13px;font-weight:700;">Pick Bot Tier (4 to 200 Bots)</div>
-                <div style="font-size:11px;color:var(--muted);margin-top:2px;">After unlock, add 4 (₹60), 8 (₹120), 12 (₹180), or 120+ bots freely.</div>
+                <div style="font-size:13px;font-weight:700;">Buy Wallet Credits via QR + UTR</div>
+                <div style="font-size:11px;color:var(--muted);margin-top:2px;">1 Credit = ₹1. Scan QR &amp; submit 12-digit UTR (no Guild ID needed during payment).</div>
               </div>
             </div>
             <div class="step-row">
               <span class="step-num">03</span>
               <div>
-                <div style="font-size:13px;font-weight:700;">Scan QR &amp; Submit UTR</div>
-                <div style="font-size:11px;color:var(--muted);margin-top:2px;">Instant in-page QR checkout logged directly in your History tab.</div>
+                <div style="font-size:13px;font-weight:700;">Enter Guild ID &amp; Spend Credits</div>
+                <div style="font-size:11px;color:var(--muted);margin-top:2px;">Pick 4 (60 Cr), 8 (120 Cr), 12 (180 Cr), or 120+ bots using your wallet balance.</div>
               </div>
             </div>
             <div class="step-row">
               <span class="step-num">04</span>
               <div>
-                <div style="font-size:13px;font-weight:700;">Enter Guild ID &amp; Launch</div>
-                <div style="font-size:11px;color:var(--muted);margin-top:2px;">Isolated bot accounts join your guild without touching your main ID.</div>
+                <div style="font-size:13px;font-weight:700;">Keep Guild in Default Setting</div>
+                <div style="font-size:11px;color:var(--muted);margin-top:2px;">Hamari team jaldi hi aapke guild mei bot add kr degi. Kripya apne guild ko default setting mei rakhe.</div>
               </div>
             </div>
           </div>
@@ -1197,14 +1233,10 @@
           </div>
 
           <form id="payment-submit-form" novalidate>
-            <div id="pay-target-wrap">
-              <label class="field-label" id="pay-target-label" for="pay-target-id-input">Target Guild ID / Player UID</label>
-              <input id="pay-target-id-input" type="text" inputmode="numeric" autocomplete="off" class="input-box font-mono" placeholder="Enter Guild ID or Player UID (e.g. 3048291042)" />
-            </div>
             <label class="field-label" for="utr-input">UTR / Transaction Reference ID</label>
-            <input id="utr-input" type="text" autocomplete="off" class="input-box font-mono" placeholder="Enter 12-digit numeric UTR after payment" />
-            <div id="utr-inline-error" class="hidden" style="margin-bottom:12px;padding:10px 12px;border-radius:9px;background:rgba(255,70,85,0.14);border:1px solid rgba(255,70,85,0.5);color:#ffb4ba;font-size:12px;line-height:1.4;"></div>
-            <button type="submit" class="btn btn-crimson btn-full" id="pay-submit-btn">I Have Paid — Submit &amp; Verify</button>
+            <input id="utr-input" type="text" inputmode="numeric" autocomplete="off" class="input-box font-mono" placeholder="Enter 12-digit numeric UTR after payment" />
+            <div id="utr-inline-error" class="hidden" style="margin-bottom:12px;padding:10px 12px;border-radius:9px;background:rgba(245,158,11,0.12);border:1px solid rgba(245,158,11,0.45);color:#fde68a;font-size:12px;line-height:1.4;"></div>
+            <button type="submit" class="btn btn-crimson btn-full" id="pay-submit-btn">I Have Paid — Submit UTR</button>
           </form>
         </div>
       </div>
@@ -1216,7 +1248,7 @@
         <div class="section-head">
           <div>
             <h2 class="section-title">Profile <span class="text-gold-grad">Autolike Service</span></h2>
-            <p class="section-sub">Daily automatic Free Fire profile likes · Same ₹500 one-time access rule</p>
+            <p class="section-sub">Daily automatic profile likes · Pay via Wallet Credits (80 Cr / 149 Cr) &bull; Same ₹500 one-time access rule</p>
           </div>
           <span class="hud-tag hud-tag-gold" id="likes-tab-tag">Hot</span>
         </div>
@@ -1345,10 +1377,11 @@
           <div class="panel-box">
             <div class="section-head" style="margin-bottom:10px;">
               <div>
-                <h3 class="section-title" style="font-size:18px;">UTR Orders</h3>
-                <p class="section-sub">Verify user Guild ID / UID, Bot Count &amp; UTR</p>
+                <h3 class="section-title" style="font-size:18px;">Live Orders &amp; UTR Queue</h3>
+                <p class="section-sub">Verify Credit Top-Up UTRs &amp; Guild Bot Deployments live</p>
               </div>
-              <div style="display:flex;align-items:center;gap:6px;">
+              <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                <span class="hud-tag hud-tag-cyan" id="admin-sync-badge">Checking Server...</span>
                 <button type="button" class="btn btn-ghost" id="admin-refresh-btn" style="height:28px;padding:0 9px;font-size:11px;">↻ Refresh</button>
                 <span class="hud-tag hud-tag-cyan" id="admin-orders-count">0 Orders</span>
               </div>
@@ -1388,15 +1421,23 @@
               <label class="field-label" for="adm-ntfy-input">Closed-Phone Push Topic (ntfy.sh — Optional)</label>
               <input id="adm-ntfy-input" type="text" autocomplete="off" class="input-box font-mono" placeholder="e.g. ffglory-orders-99 (subscribe in ntfy app)" />
 
-              <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:4px;">
+                <span class="field-label" style="margin:0;">Telegram Alerts (Closed-Phone)</span>
+                <span class="hud-tag hud-tag-cyan" id="adm-tg-env-badge" style="font-size:10px;">Optional</span>
+              </div>
+              <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:6px;">
                 <div>
                   <label class="field-label" for="adm-tg-token-input">Telegram Bot Token (Opt)</label>
-                  <input id="adm-tg-token-input" type="text" autocomplete="off" class="input-box font-mono" placeholder="123456:ABC..." />
+                  <input id="adm-tg-token-input" type="text" autocomplete="off" class="input-box font-mono" placeholder="Or set TELEGRAM_BOT_TOKEN on Render" />
                 </div>
                 <div>
                   <label class="field-label" for="adm-tg-chat-input">Telegram Chat ID (Opt)</label>
-                  <input id="adm-tg-chat-input" type="text" autocomplete="off" class="input-box font-mono" placeholder="e.g. 987654321" />
+                  <input id="adm-tg-chat-input" type="text" autocomplete="off" class="input-box font-mono" placeholder="Numeric Chat ID (e.g. 987654321)" />
                 </div>
+              </div>
+              <div style="display:flex;gap:8px;margin:-4px 0 12px;">
+                <button type="button" class="btn btn-ghost" id="adm-tg-detect-btn" style="flex:1;height:34px;font-size:11px;">↻ Detect Chat ID</button>
+                <button type="button" class="btn btn-gold" id="adm-tg-test-btn" style="flex:1;height:34px;font-size:11px;">🔔 Test Alert</button>
               </div>
 
               <label class="field-label" for="adm-new-pin-input">New Admin Password (Optional)</label>
@@ -1440,28 +1481,28 @@
     </div>
   </div>
 
-  <!-- INVALID / UNVERIFIED UTR POPUP MODAL -->
+  <!-- ORDER / UTR CONFIRMATION MODAL -->
   <div id="utr-error-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="utr-err-title">
-    <div class="modal-card" style="border-color:rgba(255,70,85,0.65);">
+    <div class="modal-card" id="utr-status-card" style="border-color:rgba(16,185,129,0.55);">
       <button type="button" class="modal-close" data-close-modal="utr-error-modal" aria-label="Close">✕</button>
       <div style="text-align:center;">
-        <span id="utr-err-tag" class="hud-tag hud-tag-red">Verification Failed</span>
-        <h3 id="utr-err-title" class="font-display" style="font-size:23px;font-weight:700;margin-top:8px;text-transform:uppercase;color:#ff7a85;">Payment Not Verified</h3>
-        <p id="utr-err-reason" style="font-size:13px;color:#dbe4f2;margin-top:8px;line-height:1.5;">
-          Submitted UTR number valid nahi hai ya server se match nahi hua. Isliye payment verify nahi ho paya aur access unlock nahi hua hai.
+        <span id="utr-err-tag" class="hud-tag hud-tag-green">Order Submitted</span>
+        <h3 id="utr-err-title" class="font-display" style="font-size:23px;font-weight:700;margin-top:8px;text-transform:uppercase;color:#34d399;">Order Received</h3>
+        <p id="utr-err-reason" style="font-size:13px;color:#dbe4f2;margin-top:8px;line-height:1.55;">
+          Hamari team jaldi hi aapke guild mei bot add kr degi. Kripya apne guild ko default setting mei rakhe.
         </p>
-        <div style="margin-top:10px;padding:8px 10px;border-radius:8px;background:rgba(255,70,85,0.1);border:1px solid rgba(255,70,85,0.35);font-size:12px;">
-          Entered UTR: <span id="utr-err-value" class="font-mono" style="color:#ffd166;font-weight:700;">—</span>
+        <div id="utr-err-ref-box" style="margin-top:10px;padding:8px 10px;border-radius:8px;background:rgba(16,185,129,0.1);border:1px solid rgba(16,185,129,0.35);font-size:12px;">
+          Reference / UTR: <span id="utr-err-value" class="font-mono" style="color:#ffd166;font-weight:700;">—</span>
         </div>
-        <p style="font-size:11px;color:var(--muted);margin-top:8px;line-height:1.45;">
-          Kripya apni UPI app mein 12-digit UTR / Ref No. dobara check karein aur sahi number submit karein.
+        <p id="utr-err-subnote" style="font-size:11px;color:var(--muted);margin-top:8px;line-height:1.45;">
+          Admin verify karte hi aapke Wallet Credits / Order Status live update ho jayenge.
         </p>
       </div>
 
       <div style="display:flex;flex-direction:column;gap:8px;margin-top:14px;">
-        <button type="button" class="btn btn-gold btn-full hidden" id="utr-err-check-btn">↻ Check / Refresh Status</button>
-        <button type="button" class="btn btn-crimson btn-full" id="utr-err-retry-btn">Re-enter Valid 12-Digit UTR</button>
-        <button type="button" class="btn btn-ghost btn-full" data-close-modal="utr-error-modal">Close</button>
+        <button type="button" class="btn btn-gold btn-full" id="utr-err-check-btn">↻ Check Live Status</button>
+        <button type="button" class="btn btn-crimson btn-full hidden" id="utr-err-retry-btn">Try Again</button>
+        <button type="button" class="btn btn-ghost btn-full" data-close-modal="utr-error-modal">Done</button>
       </div>
     </div>
   </div>
@@ -1485,9 +1526,10 @@
 
   <script>
     (function () {
-      const STORAGE_KEY = "ffglory_tactical_v6";
+      const STORAGE_KEY = "ffglory_tactical_v7";
       const CLIENT_ID_KEY = "ffglory_client_id_v1";
       const ADMIN_TOKEN_KEY = "ffglory_admin_token_v1";
+      const GUILD_DEFAULT_MSG = "Hamari team jaldi hi aapke guild mei bot add kr degi. Kripya apne guild ko default setting mei rakhe.";
 
       const BOT_PLANS = [
         { id: "bots-4",  bots: 4,  squads: "1 Squad",  glory: "10–50K Avg Glory",  tier: "Safe Starter",  priceInr: 60,  featured: false },
@@ -1503,10 +1545,10 @@
       ];
 
       const FAQS = [
-        { q: "How does the ₹500 one-time website access work?", a: "The first time you click any Glory Bot or Autolike plan, a one-time ₹500 website access popup appears. Once unlocked, you can freely buy or add 4, 8, 12, 16, 120+ Glory Bots and Autolikes with no repeat access fee." },
-        { q: "How is bot pricing calculated as I scale up?", a: "Every 4 bots (1 squad) is ₹60 (₹15 per bot): 4 Bots = ₹60, 8 Bots = ₹120, 12 Bots = ₹180, 16 Bots = ₹240, 20 Bots = ₹300, and custom tiers scale up to 200 bots." },
-        { q: "Is my main Free Fire account safe?", a: "Yes. Separate isolated bot accounts enter the guild using only your public Guild ID—your main game login or password is never requested." },
-        { q: "How do I pay and check my order?", a: "Click any tier to open the UPI QR checkout, scan the QR code and pay, then enter your 12-digit UTR to log it into History." }
+        { q: "Wallet Credit System kaise kaam karta hai?", a: "1 Credit = ₹1 hai. Aap QR scan karke Credits kharidein (jaise 60 Cr = ₹60, 120 Cr = ₹120, 180 Cr = ₹180). Phir unhi Credits se bina dobara QR scan kiye Guild ID daal kar bots add karein." },
+        { q: "QR payment page par Guild UID kyun nahi mangta?", a: "QR / UTR checkout sirf Wallet Credits ya ₹500 Access Pass buy karne ke liye hai. Guild ID aur Player UID sirf Guild Deployment Dock aur Autolikes tab par bots bhejne ke liye lagti hai." },
+        { q: "₹500 one-time website access kaise milta hai?", a: "Pehli baar Glory Bot ya Autolike use karne par ₹500 one-time access popup aata hai. Ek baar unlock hone ke baad aap 4, 8, 12, 16, 120+ Glory Bots aur Autolikes jitna chahen buy aur add kar sakte hain." },
+        { q: "Bot add karwane ke liye guild setting kya rakhni hai?", a: "Hamari team jaldi hi aapke guild mei bot add kr degi. Kripya apne guild ko default setting mei rakhe." }
       ];
 
       const SERVER_META = {
@@ -1595,12 +1637,17 @@
         if (typeof fetch !== "function" || !isHttpServerMode()) {
           throw new Error("OFFLINE_PREVIEW");
         }
+        const method = (options.method || "GET").toUpperCase();
+        const url = method === "GET"
+          ? `${path}${path.includes("?") ? "&" : "?"}_t=${Date.now()}`
+          : path;
         const headers = { "Content-Type": "application/json", ...(options.headers || {}) };
         if (options.admin && adminToken) {
           headers["Authorization"] = "Bearer " + adminToken;
         }
-        const res = await fetch(path, {
-          method: options.method || "GET",
+        const res = await fetch(url, {
+          method,
+          cache: "no-store",
           headers,
           body: options.body ? JSON.stringify(options.body) : undefined
         });
@@ -1614,11 +1661,23 @@
         return data;
       }
 
-      function updateSyncPill(online) {
+      function updateSyncPill(online, syncLabel = "") {
         const pill = document.getElementById("sync-status-pill");
-        if (!pill) return;
-        pill.textContent = online ? "· Live Render Sync" : "· Local Preview";
-        pill.style.color = online ? "#34d399" : "var(--muted)";
+        if (pill) {
+          pill.textContent = online ? "· Live Render Sync" : "· Static / Local Preview";
+          pill.style.color = online ? "#34d399" : "#fbbf24";
+        }
+        const adminBadge = document.getElementById("admin-sync-badge");
+        if (adminBadge) {
+          if (online) {
+            const stamp = syncLabel || new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+            adminBadge.textContent = `● Live Server · ${stamp}`;
+            adminBadge.className = "hud-tag hud-tag-green";
+          } else {
+            adminBadge.textContent = "⚠ Static Mode (Run python3 server.py on Render)";
+            adminBadge.className = "hud-tag hud-tag-red";
+          }
+        }
       }
 
       function loadState() {
@@ -1685,9 +1744,45 @@
         }
       }
 
+      function promptForTargetId(category, botsCount) {
+        if (category === "likes") {
+          switchTab("likes");
+          const inp = document.getElementById("likes-uid-input");
+          if (inp) {
+            inp.scrollIntoView({ behavior: "smooth", block: "center" });
+            inp.focus();
+          }
+          showToast("Pehle apna Target Player UID enter karein!", "warn");
+          return;
+        }
+        switchTab("home");
+        const sel = document.getElementById("deploy-bot-select");
+        if (sel && botsCount) {
+          const val = String(botsCount);
+          const rate = Number(state.ratePerBotInr) || 15;
+          if (!Array.from(sel.options).some(o => o.value === val)) {
+            const opt = document.createElement("option");
+            opt.value = val;
+            opt.textContent = `${botsCount} Bots — ${botsCount * rate} Credits (${formatAmount(botsCount * rate)})`;
+            sel.appendChild(opt);
+          }
+          sel.value = val;
+        }
+        const guildInp = document.getElementById("guild-id-input");
+        if (guildInp) {
+          guildInp.scrollIntoView({ behavior: "smooth", block: "center" });
+          guildInp.focus();
+        }
+        showToast("Pehle apna Target Guild ID enter karein, phir Credits se deploy karein!", "warn");
+      }
+
       function handleBotAction(action, triggerEl) {
+        if (action.type === "buy-credits") {
+          executeBotAction(action, triggerEl);
+          return;
+        }
         if (state.vipMode) {
-          executeVipFreeAction(action);
+          executeVipFreeAction(action, triggerEl);
           return;
         }
         if (state.accessGateEnabled && !state.hasWebsiteAccess) {
@@ -1697,38 +1792,44 @@
           document.getElementById("access-fee-amount").textContent = feeFormatted;
           document.getElementById("access-pay-now-btn").textContent = `Pay ${feeFormatted} via UPI QR →`;
           document.getElementById("access-pending-label").textContent = action.title
-            ? `Selected after unlock: ${action.title} (${formatAmount(action.unitPriceInr || 0)})`
+            ? `Selected after unlock: ${action.title} (${action.unitPriceInr || 0} Credits)`
             : "Unlock access once to add unlimited Glory Bots & Autolikes";
           openModal("access-modal", triggerEl);
           return;
         }
-        executeBotAction(action);
+        executeBotAction(action, triggerEl);
       }
 
-      async function executeVipFreeAction(action) {
-        const bots = Number(action.botCredits) || 0;
-        const serverLabel = (SERVER_META[state.server] && SERVER_META[state.server].label) || "India";
-        const targetId = action.category === "likes"
+      async function executeVipFreeAction(action, triggerEl) {
+        const isLikes = action.category === "likes";
+        const bots = isLikes ? 0 : (Number(action.botCredits) || Number(action.botsCount) || Number(document.getElementById("deploy-bot-select").value) || 4);
+        const targetId = isLikes
           ? document.getElementById("likes-uid-input").value.trim()
           : document.getElementById("guild-id-input").value.trim();
+        if (!targetId) {
+          promptForTargetId(action.category || "bots", bots);
+          return;
+        }
+        const serverSelect = document.getElementById("deploy-server-select");
+        const serverLabel = (!isLikes && serverSelect && serverSelect.selectedOptions[0])
+          ? serverSelect.selectedOptions[0].textContent
+          : ((SERVER_META[state.server] && SERVER_META[state.server].label) || "India");
+
         if (isHttpServerMode()) {
           try {
-            const resp = await apiFetch("/api/orders", {
+            const resp = await apiFetch("/api/orders/spend-credits", {
               method: "POST",
               body: {
                 clientId,
                 title: `${action.title || (bots + " GLORY BOTS")} (VIP Free)`,
-                targetId: targetId || "VIP-USER",
+                targetId,
                 serverLabel,
+                category: action.category || "bots",
                 botsCount: bots,
-                qty: 1,
-                isAccessPass: false,
-                botCredits: bots,
-                utr: "VIP-FREE-PASS",
-                amountDisplay: "FREE",
-                amountInr: 0
+                costCredits: 0
               }
             });
+            serverOnline = true;
             if (resp.order) state.orders.unshift(resp.order);
             if (resp.client) {
               state.credits = Number(resp.client.credits) || 0;
@@ -1736,17 +1837,27 @@
             }
             saveState();
             renderProfile();
-            renderAdmin();
-            showToast(`★ VIP FREE: ${action.title || (bots + " Bots")} activated!`, "ok");
+            renderTiersGrid();
+            renderAutolikesGrid();
+            renderHistory();
+            if (adminUnlocked) syncAdminFromServer({ silent: true });
+            showUtrStatusModal({
+              tag: "VIP Free Activated",
+              isSuccess: true,
+              title: `${action.title || (bots + " Bots")} Queued`,
+              enteredUtr: `${isLikes ? "Player UID" : "Guild ID"}: ${targetId}`,
+              reason: resp.message || GUILD_DEFAULT_MSG,
+              subnote: "VIP Free Mode active — ₹0 charge laga hai.",
+              triggerEl
+            });
             return;
           } catch {}
         }
-        if (bots > 0) state.credits += bots;
         state.orders.unshift({
           id: "VIP-" + Date.now(),
           clientId,
           title: `${action.title || (bots + " GLORY BOTS")} (VIP Free)`,
-          targetId: targetId || "VIP-USER",
+          targetId,
           serverLabel,
           botsCount: bots,
           qty: 1,
@@ -1754,68 +1865,220 @@
           amountDisplay: "FREE",
           status: "verified",
           isAccessPass: false,
-          botCredits: bots,
-          credited: bots > 0,
+          botCredits: 0,
+          credited: true,
           date: new Date().toLocaleString()
         });
         saveState();
         renderProfile();
         renderAdmin();
-        if (action.type === "launch") {
-          const launchBots = bots || (Number(document.getElementById("deploy-bot-select").value) || 4);
-          const guildId = targetId || "VIP-GUILD";
-          showToast(`★ VIP FREE: ${launchBots} Bots deployed to #${guildId}!`, "ok");
-        } else if (bots > 0) {
-          showToast(`★ VIP FREE: ${bots} Bot Credits added automatically!`, "ok");
-        } else {
-          showToast(`★ VIP FREE: ${action.title} activated!`, "ok");
-        }
+        renderHistory();
+        showUtrStatusModal({
+          tag: "VIP Free Activated",
+          isSuccess: true,
+          title: `${action.title || (bots + " Bots")} Queued`,
+          enteredUtr: `${isLikes ? "Player UID" : "Guild ID"}: ${targetId}`,
+          reason: GUILD_DEFAULT_MSG,
+          subnote: "VIP Free Mode active — ₹0 charge laga hai.",
+          triggerEl
+        });
       }
 
-      function executeBotAction(action) {
-        if (action.type === "buy") {
-          const targetId = action.category === "likes"
-            ? document.getElementById("likes-uid-input").value.trim()
-            : document.getElementById("guild-id-input").value.trim();
+      async function spendCreditsForOrder({ action, targetId, botsCount, costCredits, triggerEl }) {
+        const isLikes = action.category === "likes";
+        const serverSelect = document.getElementById("deploy-server-select");
+        const serverLabel = (!isLikes && serverSelect && serverSelect.selectedOptions[0])
+          ? serverSelect.selectedOptions[0].textContent
+          : ((SERVER_META[state.server] && SERVER_META[state.server].label) || "India");
+        const orderTitle = action.title || `${botsCount} GLORY BOTS`;
+
+        if (isHttpServerMode()) {
+          try {
+            const resp = await apiFetch("/api/orders/spend-credits", {
+              method: "POST",
+              body: {
+                clientId,
+                title: orderTitle,
+                targetId,
+                serverLabel,
+                category: action.category || "bots",
+                botsCount,
+                costCredits
+              }
+            });
+            serverOnline = true;
+            updateSyncPill(true);
+            await syncUserFromServer({ silent: true });
+            if (adminUnlocked) syncAdminFromServer({ silent: true });
+            showUtrStatusModal({
+              tag: `Credits Used: -${costCredits} Cr`,
+              isSuccess: true,
+              title: `${orderTitle} Ordered`,
+              enteredUtr: `${isLikes ? "Player UID" : "Guild ID"}: ${targetId}`,
+              reason: resp.message || GUILD_DEFAULT_MSG,
+              subnote: `Remaining Balance: ${state.credits} Credits · Live Admin Panel mein bhej diya gaya hai.`,
+              triggerEl
+            });
+            return;
+          } catch (err) {
+            if (err && err.data && err.data.code === "ACCESS_REQUIRED") {
+              pendingBotAction = action;
+              openModal("access-modal", triggerEl);
+              return;
+            }
+            if (err && err.data && err.data.code === "INSUFFICIENT_CREDITS") {
+              await syncUserFromServer({ silent: true });
+              const cur = Number(err.data.currentCredits) || state.credits || 0;
+              const need = Number(err.data.neededCredits) || costCredits;
+              const topup = Math.max(1, need - cur);
+              showToast(`Credits kam hain (${cur}/${need} Cr) — pehle ${topup} Credits buy karein!`, "warn");
+              openPaymentPage({
+                title: `${topup} Wallet Credits Pack`,
+                subtitle: `${need} Credits chahiye ${orderTitle} ke liye (Wallet: ${cur} Cr)`,
+                unitPriceInr: topup,
+                qty: 1,
+                allowQty: true,
+                isAccessPass: false,
+                botCredits: topup,
+                botsCount: 0,
+                category: "credits"
+              });
+              return;
+            }
+            if (err && err.status && err.status >= 400 && err.status < 500) {
+              showToast(err.message || "Order failed", "warn");
+              return;
+            }
+          }
+        }
+
+        // Local preview fallback
+        state.credits = Math.max(0, (Number(state.credits) || 0) - costCredits);
+        state.orders.unshift({
+          id: "BOT-" + Date.now(),
+          clientId,
+          title: orderTitle,
+          targetId,
+          serverLabel,
+          botsCount,
+          qty: 1,
+          utr: `CR-${costCredits}`,
+          amountDisplay: `${costCredits} Credits`,
+          status: "pending",
+          isAccessPass: false,
+          botCredits: 0,
+          credited: true,
+          date: new Date().toLocaleString()
+        });
+        saveState();
+        renderProfile();
+        renderTiersGrid();
+        renderAutolikesGrid();
+        renderAdmin();
+        renderHistory();
+        showUtrStatusModal({
+          tag: `Credits Used: -${costCredits} Cr`,
+          isSuccess: true,
+          title: `${orderTitle} Ordered`,
+          enteredUtr: `${isLikes ? "Player UID" : "Guild ID"}: ${targetId}`,
+          reason: GUILD_DEFAULT_MSG,
+          subnote: `Remaining Balance: ${state.credits} Credits`,
+          triggerEl
+        });
+      }
+
+      function executeBotAction(action, triggerEl) {
+        if (action.type === "buy-credits") {
+          const creditsAmt = Math.max(1, Number(action.credits) || 60);
           openPaymentPage({
-            title: action.title,
-            subtitle: action.subtitle,
-            unitPriceInr: action.unitPriceInr,
+            title: `${creditsAmt} Wallet Credits`,
+            subtitle: `1 Credit = ₹1 · Use credits to buy Glory Bots & Autolikes`,
+            unitPriceInr: creditsAmt,
             qty: 1,
             allowQty: true,
             isAccessPass: false,
-            botCredits: action.botCredits || 0,
-            botsCount: action.botCredits || 0,
-            category: action.category || "bots",
-            targetId
+            botCredits: creditsAmt,
+            botsCount: 0,
+            category: "credits"
           });
-        } else if (action.type === "launch") {
-          const guildId = document.getElementById("guild-id-input").value.trim();
-          const bots = Number(document.getElementById("deploy-bot-select").value) || 4;
-          if (!guildId || state.credits < bots) {
-            openPaymentPage({
-              title: `${bots} GLORY BOTS`,
-              subtitle: guildId ? `${bots / 4} Squads • Guild #${guildId}` : `${bots / 4} Squads • Guild Deployment`,
-              unitPriceInr: bots * state.ratePerBotInr,
-              qty: 1,
-              allowQty: true,
-              isAccessPass: false,
-              botCredits: bots,
-              botsCount: bots,
-              category: "bots",
-              targetId: guildId
-            });
-            return;
-          }
-          showToast(`🚀 ${bots} Bots queued for Guild #${guildId}!`, "ok");
+          return;
         }
+
+        const isLikes = action.category === "likes";
+        const botsCount = isLikes
+          ? 0
+          : (Number(action.botCredits) || Number(action.botsCount) || Number(document.getElementById("deploy-bot-select").value) || 4);
+        const rate = Number(state.ratePerBotInr) || 15;
+        const costCredits = isLikes ? (Number(action.unitPriceInr) || 80) : (botsCount * rate);
+
+        const targetId = isLikes
+          ? document.getElementById("likes-uid-input").value.trim()
+          : document.getElementById("guild-id-input").value.trim();
+        if (!targetId) {
+          promptForTargetId(action.category || "bots", botsCount);
+          return;
+        }
+
+        if ((Number(state.credits) || 0) < costCredits) {
+          const current = Number(state.credits) || 0;
+          const shortfall = Math.max(1, costCredits - current);
+          showToast(
+            current > 0
+              ? `Wallet mei ${current} Credits hain — ${shortfall} Credits aur buy karein!`
+              : `${action.title || (botsCount + " Bots")} ke liye ${costCredits} Credits buy karein!`,
+            "info"
+          );
+          openPaymentPage({
+            title: `${shortfall} Wallet Credits`,
+            subtitle: current > 0
+              ? `Need ${costCredits} Cr total (Wallet: ${current} Cr · Shortfall: ${shortfall} Cr)`
+              : `1 Credit = ₹1 · Credits for ${action.title || (botsCount + " Bots")}`,
+            unitPriceInr: shortfall,
+            qty: 1,
+            allowQty: true,
+            isAccessPass: false,
+            botCredits: shortfall,
+            botsCount: 0,
+            category: "credits"
+          });
+          return;
+        }
+
+        spendCreditsForOrder({ action, targetId, botsCount, costCredits, triggerEl });
+      }
+
+      function syncDeploySelectOptions(rate) {
+        const sel = document.getElementById("deploy-bot-select");
+        if (!sel) return;
+        const currentVal = sel.value || "4";
+        const presets = [4, 8, 12, 16, 20, 120];
+        const curNum = Number(currentVal);
+        if (curNum >= 4 && !presets.includes(curNum)) presets.push(curNum);
+        sel.innerHTML = presets.map(b => `<option value="${b}">${b} Bots — ${b * rate} Credits (${formatAmount(b * rate)})</option>`).join("");
+        sel.value = currentVal;
       }
 
       function renderTiersGrid() {
         const grid = document.getElementById("tiers-grid");
         const rate = Number(state.ratePerBotInr) || 15;
+        syncDeploySelectOptions(rate);
+        const walletCr = Number(state.credits) || 0;
+        const gateBlocked = !state.hasWebsiteAccess && state.accessGateEnabled;
         const cardsHtml = BOT_PLANS.map(plan => {
           const priceInr = plan.bots * rate;
+          const canAfford = walletCr >= priceInr;
+          const footerLeft = state.vipMode
+            ? "Instant VIP Unlock"
+            : gateBlocked
+              ? "Requires ₹500 1st Access"
+              : canAfford
+                ? `Wallet Ready (${priceInr} Cr)`
+                : `${priceInr} Credits (${formatAmount(priceInr)})`;
+          const footerRight = state.vipMode
+            ? "Claim Free"
+            : canAfford
+              ? "Deploy with Credits"
+              : "Add Credits";
           return `
           <button type="button" class="tier-card ${plan.featured ? "featured" : ""}" data-plan-id="${plan.id}">
             <div class="tier-top">
@@ -1825,29 +2088,31 @@
                 <div class="tier-meta">${plan.squads} • ${plan.glory}</div>
               </div>
               <div class="tier-price-box">
-                <div class="tier-price text-gold-grad tabular-nums">${state.vipMode ? "FREE" : formatAmount(priceInr)}</div>
-                <div class="tier-rate">${state.vipMode ? `<span style="text-decoration:line-through;">${formatAmount(priceInr)}</span>` : `${formatAmount(rate)}/bot`}</div>
+                <div class="tier-price text-gold-grad tabular-nums">${state.vipMode ? "FREE" : `${priceInr} Cr`}</div>
+                <div class="tier-rate">${state.vipMode ? `<span style="text-decoration:line-through;">${formatAmount(priceInr)}</span>` : `${formatAmount(priceInr)} · ${rate} Cr/bot`}</div>
               </div>
             </div>
             <div class="tier-specs">
-              <span>${state.vipMode ? "Instant VIP Unlock" : (!state.hasWebsiteAccess && state.accessGateEnabled ? "Requires ₹500 1st Access" : "Instant UPI QR")}</span>
-              <span class="tier-action-pill">${state.vipMode ? "Claim Free" : "Select Tier"} &rarr;</span>
+              <span>${footerLeft}</span>
+              <span class="tier-action-pill">${footerRight} &rarr;</span>
             </div>
           </button>
         `;
         }).join("");
 
         const customPrice = state.customBots * rate;
+        const canAffordCustom = walletCr >= customPrice;
         const customCardHtml = `
           <div class="custom-scale-card" id="custom-scale-card">
             <div class="tier-top">
               <div>
                 <span class="hud-tag hud-tag-cyan" style="margin-bottom:6px;display:inline-block;">Custom Scale</span>
                 <div class="tier-bot-count" id="scale-bots-title">${state.customBots} BOTS</div>
-                <div class="tier-meta" id="scale-squads-sub">${state.customBots / 4} Squads • +${formatAmount(rate * 4)} per +4 Bots</div>
+                <div class="tier-meta" id="scale-squads-sub">${state.customBots / 4} Squads • ${rate * 4} Cr (${formatAmount(rate * 4)}) / +4 Bots</div>
               </div>
               <div class="tier-price-box">
-                <div class="tier-price text-gold-grad tabular-nums" id="scale-price-label">${state.vipMode ? "FREE" : formatAmount(customPrice)}</div>
+                <div class="tier-price text-gold-grad tabular-nums" id="scale-price-label">${state.vipMode ? "FREE" : `${customPrice} Cr`}</div>
+                <div style="font-size:10px;color:var(--muted);">${formatAmount(customPrice)}</div>
                 <div class="stepper" style="margin-top:6px;">
                   <button type="button" class="step-btn" id="scale-minus" aria-label="Decrease bots">−</button>
                   <span class="step-val tabular-nums" id="scale-bots-label">${state.customBots}B</span>
@@ -1861,7 +2126,7 @@
               <button type="button" class="preset-chip ${state.customBots === 80 ? "active" : ""}" data-bots="80">80B</button>
               <button type="button" class="preset-chip ${state.customBots === 120 ? "active" : ""}" data-bots="120">120B</button>
             </div>
-            <button type="button" class="btn btn-crimson btn-full" style="height:38px;font-size:13px;" id="scale-buy-btn">${state.vipMode ? `Claim ${state.customBots} Bots FREE` : `Select ${state.customBots} Bots · ${formatAmount(customPrice)}`}</button>
+            <button type="button" class="btn btn-crimson btn-full" style="height:38px;font-size:13px;" id="scale-buy-btn">${state.vipMode ? `Claim ${state.customBots} Bots FREE` : canAffordCustom ? `Deploy ${state.customBots} Bots · ${customPrice} Credits` : `Select ${state.customBots} Bots · ${customPrice} Cr (${formatAmount(customPrice)})`}</button>
           </div>
         `;
 
@@ -1915,7 +2180,11 @@
         const grid = document.getElementById("likes-grid");
         const tabTag = document.getElementById("likes-tab-tag");
         if (tabTag) tabTag.textContent = state.vipMode ? "VIP FREE" : "Hot";
-        grid.innerHTML = LIKE_PLANS.map(plan => `
+        const walletCr = Number(state.credits) || 0;
+        const gateBlocked = !state.hasWebsiteAccess && state.accessGateEnabled;
+        grid.innerHTML = LIKE_PLANS.map(plan => {
+          const canAfford = walletCr >= plan.priceInr;
+          return `
           <button type="button" class="tier-card ${plan.featured ? "featured" : ""}" data-like-id="${plan.id}">
             <div class="tier-top">
               <div>
@@ -1924,16 +2193,17 @@
                 <div class="tier-meta">${plan.meta}</div>
               </div>
               <div class="tier-price-box">
-                <div class="tier-price text-gold-grad tabular-nums">${state.vipMode ? "FREE" : formatAmount(plan.priceInr)}</div>
-                ${state.vipMode ? `<div class="tier-rate"><span style="text-decoration:line-through;">${formatAmount(plan.priceInr)}</span></div>` : ""}
+                <div class="tier-price text-gold-grad tabular-nums">${state.vipMode ? "FREE" : `${plan.priceInr} Cr`}</div>
+                <div class="tier-rate">${state.vipMode ? `<span style="text-decoration:line-through;">${formatAmount(plan.priceInr)}</span>` : formatAmount(plan.priceInr)}</div>
               </div>
             </div>
             <div class="tier-specs">
-              <span>${state.vipMode ? "Instant VIP Unlock" : (!state.hasWebsiteAccess && state.accessGateEnabled ? "Requires ₹500 1st Access" : plan.badge)}</span>
-              <span class="tier-action-pill">${state.vipMode ? "Claim Free" : "Select Plan"} &rarr;</span>
+              <span>${state.vipMode ? "Instant VIP Unlock" : gateBlocked ? "Requires ₹500 1st Access" : canAfford ? `Wallet Ready (${plan.priceInr} Cr)` : plan.badge}</span>
+              <span class="tier-action-pill">${state.vipMode ? "Claim Free" : canAfford ? "Deploy with Credits" : "Buy Credits"} &rarr;</span>
             </div>
           </button>
-        `).join("");
+        `;
+        }).join("");
 
         grid.querySelectorAll("[data-like-id]").forEach(btn => {
           btn.addEventListener("click", () => {
@@ -1955,6 +2225,8 @@
       function renderProfile() {
         const name = state.username || "Guild Leader";
         document.getElementById("hud-credits-val").textContent = state.credits;
+        const walletEl = document.getElementById("wallet-balance-val");
+        if (walletEl) walletEl.textContent = state.credits;
         document.getElementById("settings-name-input").value = name;
 
         const vipChip = document.getElementById("vip-status-chip");
@@ -1970,7 +2242,7 @@
         } else if (state.hasWebsiteAccess) {
           heroBadge.textContent = "Access: Unlocked";
           heroBadge.className = "hud-tag hud-tag-green";
-          deployChip.textContent = "Unlocked";
+          deployChip.textContent = `${state.credits} Cr Ready`;
         } else {
           heroBadge.textContent = state.accessGateEnabled ? "₹500 Access Gate" : "Direct Mode";
           heroBadge.className = "hud-tag hud-tag-cyan";
@@ -2007,6 +2279,19 @@
         document.getElementById("adm-ntfy-input").value = adminAlertConfig.ntfyTopic || "";
         document.getElementById("adm-tg-token-input").value = adminAlertConfig.telegramBotToken || "";
         document.getElementById("adm-tg-chat-input").value = adminAlertConfig.telegramChatId || "";
+        const tgBadge = document.getElementById("adm-tg-env-badge");
+        if (tgBadge) {
+          if (adminAlertConfig.telegramEnvConfigured) {
+            tgBadge.textContent = "✓ Token Active (Render Env)";
+            tgBadge.className = "hud-tag hud-tag-green";
+          } else if (adminAlertConfig.hasTelegramToken) {
+            tgBadge.textContent = "✓ Token Saved";
+            tgBadge.className = "hud-tag hud-tag-green";
+          } else {
+            tgBadge.textContent = "Optional";
+            tgBadge.className = "hud-tag hud-tag-cyan";
+          }
+        }
 
         const ordersSource = (serverOnline && adminToken) ? adminOrders : state.orders;
         document.getElementById("admin-orders-count").textContent = ordersSource.length + " Orders";
@@ -2016,22 +2301,27 @@
           return;
         }
         list.innerHTML = ordersSource.map(o => {
-          const totalBots = (Number(o.botsCount) || Number(o.botCredits) || 0) * (Number(o.qty) || 1);
-          const targetBadge = o.targetId ? `ID/UID: <span class="font-mono" style="color:var(--cyan);">${escapeHtml(o.targetId)}</span>` : "Access Unlock";
-          const botsBadge = totalBots > 0 ? ` · Bots: <strong style="color:#ffd166;">${totalBots}</strong>` : "";
+          const isBotOrder = Boolean(o.targetId);
+          const totalBots = Number(o.botsCount) || 0;
+          const topupCr = Number(o.botCredits) || 0;
+          const kindBadge = o.isAccessPass
+            ? `<span style="color:#ffd166;">One-Time ₹500 Access</span>`
+            : isBotOrder
+              ? `Guild/UID: <span class="font-mono" style="color:var(--cyan);font-weight:700;">${escapeHtml(o.targetId)}</span>${totalBots > 0 ? ` · Bots: <strong style="color:#ffd166;">${totalBots}</strong>` : ""}`
+              : `Credit Top-Up: <strong style="color:#34d399;">+${topupCr} Credits</strong>`;
           const serverBadge = o.serverLabel ? ` · ${escapeHtml(o.serverLabel)}` : "";
           const userTag = o.clientId ? ` · User: <span class="font-mono">${escapeHtml(String(o.clientId).slice(-6))}</span>` : "";
           return `
           <div class="history-item">
             <div style="min-width:0;">
               <div style="font-size:12px;font-weight:700;">${escapeHtml(o.title)}</div>
-              <div style="font-size:10px;color:#dbe4f2;margin-top:2px;">${targetBadge}${botsBadge}${serverBadge}</div>
-              <div style="font-size:10px;color:var(--muted);margin-top:2px;">UTR: <span class="font-mono">${escapeHtml(o.utr)}</span> · ${escapeHtml(o.amountDisplay)}${userTag}</div>
+              <div style="font-size:10px;color:#dbe4f2;margin-top:2px;">${kindBadge}${serverBadge}</div>
+              <div style="font-size:10px;color:var(--muted);margin-top:2px;">Ref/UTR: <span class="font-mono">${escapeHtml(o.utr)}</span> · ${escapeHtml(o.amountDisplay)}${userTag}</div>
             </div>
             <div style="display:flex;align-items:center;gap:6px;flex-shrink:0;">
               <span class="hud-tag ${o.status === "verified" ? "hud-tag-green" : o.status === "rejected" ? "hud-tag-red" : "hud-tag-gold"}">${escapeHtml(o.status)}</span>
               ${o.status === "pending" ? `
-                <button type="button" class="btn btn-gold" style="height:28px;padding:0 9px;font-size:11px;" data-verify-id="${escapeHtml(o.id)}">✓ Verify</button>
+                <button type="button" class="btn btn-gold" style="height:28px;padding:0 9px;font-size:11px;" data-verify-id="${escapeHtml(o.id)}">${isBotOrder ? "✓ Mark Deployed" : "✓ Verify"}</button>
                 <button type="button" class="btn btn-ghost" style="height:28px;padding:0 9px;font-size:11px;" data-reject-id="${escapeHtml(o.id)}">✕</button>
               ` : ""}
             </div>
@@ -2137,12 +2427,14 @@
         list.innerHTML = filtered.map(o => {
           const badgeClass = o.status === "verified" ? "hud-tag-green" : o.status === "rejected" ? "hud-tag-red" : "hud-tag-gold";
           const badgeLabel = o.status === "verified" ? "Verified" : o.status === "rejected" ? "Rejected" : "Pending";
-          const targetLine = o.targetId ? `ID/UID: <span class="font-mono" style="color:var(--cyan);">${escapeHtml(o.targetId)}</span> · ` : "";
+          const targetLine = o.targetId
+            ? `ID/UID: <span class="font-mono" style="color:var(--cyan);">${escapeHtml(o.targetId)}</span> · `
+            : (Number(o.botCredits) > 0 ? `+${Number(o.botCredits)} Credits · ` : "");
           return `
           <div class="history-item">
             <div>
               <div style="font-size:13px;font-weight:700;">${escapeHtml(o.title)}</div>
-              <div style="font-size:11px;color:var(--muted);margin-top:2px;">${targetLine}UTR: <span class="font-mono">${escapeHtml(o.utr)}</span> • ${escapeHtml(o.date)}</div>
+              <div style="font-size:11px;color:var(--muted);margin-top:2px;">${targetLine}Ref/UTR: <span class="font-mono">${escapeHtml(o.utr)}</span> • ${escapeHtml(o.date)}</div>
             </div>
             <div style="text-align:right;">
               <div class="text-gold-grad font-display tabular-nums" style="font-size:18px;font-weight:700;">${escapeHtml(o.amountDisplay)}</div>
@@ -2197,29 +2489,13 @@
         activePayment = { ...config };
         document.getElementById("pay-page-heading").textContent = activePayment.isAccessPass
           ? `One-Time Website Access (${formatAmount(activePayment.unitPriceInr)})`
-          : "Complete Payment";
+          : activePayment.category === "credits"
+            ? "Buy Wallet Credits via QR"
+            : "Complete Payment";
         document.getElementById("pay-summary-label").textContent = activePayment.title;
         document.getElementById("pay-plan-name").textContent = activePayment.title;
         document.getElementById("pay-item-subtitle").textContent = activePayment.subtitle;
         document.getElementById("pay-qty-wrap").classList.toggle("hidden", !activePayment.allowQty);
-        const targetInput = document.getElementById("pay-target-id-input");
-        const targetLabel = document.getElementById("pay-target-label");
-        if (targetLabel) {
-          targetLabel.textContent = activePayment.isAccessPass
-            ? "Target Guild ID / Player UID (Optional for Access Unlock)"
-            : activePayment.category === "likes"
-              ? "Target Player UID (Required)"
-              : "Target Guild ID (Required)";
-        }
-        if (targetInput) {
-          const fallbackTarget = activePayment.category === "likes"
-            ? document.getElementById("likes-uid-input").value.trim()
-            : document.getElementById("guild-id-input").value.trim();
-          targetInput.value = activePayment.targetId || fallbackTarget || "";
-          targetInput.placeholder = activePayment.category === "likes"
-            ? "Enter Free Fire Player UID (e.g. 2145983012)"
-            : "Enter Free Fire Guild ID (e.g. 3048291042)";
-        }
         document.getElementById("utr-input").value = "";
         const errBox = document.getElementById("utr-inline-error");
         if (errBox) { errBox.textContent = ""; errBox.classList.add("hidden"); }
@@ -2229,8 +2505,11 @@
 
       function updatePaymentTotal() {
         const totalInr = activePayment.unitPriceInr * activePayment.qty;
+        const totalCr = (Number(activePayment.botCredits) || 0) * activePayment.qty;
         document.getElementById("pay-qty-val").textContent = activePayment.qty + "x";
-        document.getElementById("pay-unit-note").textContent = formatAmount(activePayment.unitPriceInr) + " per pack";
+        document.getElementById("pay-unit-note").textContent = totalCr > 0
+          ? `${formatAmount(activePayment.unitPriceInr)} / pack (+${totalCr} Credits total)`
+          : `${formatAmount(activePayment.unitPriceInr)} one-time`;
         document.getElementById("pay-total-amount").textContent = formatAmount(totalInr);
       }
 
@@ -2261,7 +2540,10 @@
         });
       });
 
-      // Hero quick jumps
+      // Hero quick jumps & Wallet Buy Credits
+      document.getElementById("jump-credits-btn").addEventListener("click", () => {
+        document.getElementById("credits-section").scrollIntoView({ behavior: "smooth", block: "start" });
+      });
       document.getElementById("jump-tiers-btn").addEventListener("click", () => {
         document.getElementById("tiers-section").scrollIntoView({ behavior: "smooth", block: "start" });
       });
@@ -2270,17 +2552,50 @@
       });
       document.getElementById("hud-credits-btn").addEventListener("click", () => {
         switchTab("home");
-        document.getElementById("tiers-section").scrollIntoView({ behavior: "smooth", block: "start" });
+        document.getElementById("credits-section").scrollIntoView({ behavior: "smooth", block: "start" });
       });
 
-      // Deployment buttons -> trigger one-time ₹500 check on first click
+      const buyCreditsInputEl = document.getElementById("buy-credits-input");
+      const buyCreditsBtnEl = document.getElementById("buy-credits-btn");
+      const buyCreditsCalcEl = document.getElementById("buy-credits-calc");
+
+      function updateCreditCalcPreview() {
+        const cr = Math.max(15, Number(buyCreditsInputEl.value) || 60);
+        const rate = Number(state.ratePerBotInr) || 15;
+        const approxBots = Math.floor(cr / rate);
+        buyCreditsBtnEl.textContent = `Buy ${cr} Credits (${formatAmount(cr)}) →`;
+        if (buyCreditsCalcEl) {
+          buyCreditsCalcEl.textContent = `Calculation: ${cr} Credits = ${formatAmount(cr)} • Enough for ~${approxBots} Glory Bots (${rate} Credits / bot)`;
+        }
+      }
+
+      document.querySelectorAll("#credit-pack-chips [data-credit-pack]").forEach(chip => {
+        chip.addEventListener("click", () => {
+          document.querySelectorAll("#credit-pack-chips .preset-chip").forEach(c => c.classList.toggle("active", c === chip));
+          buyCreditsInputEl.value = chip.dataset.creditPack || "60";
+          updateCreditCalcPreview();
+        });
+      });
+      buyCreditsInputEl.addEventListener("input", () => {
+        document.querySelectorAll("#credit-pack-chips .preset-chip").forEach(c => c.classList.toggle("active", c.dataset.creditPack === String(buyCreditsInputEl.value)));
+        updateCreditCalcPreview();
+      });
+      buyCreditsBtnEl.addEventListener("click", () => {
+        const cr = Math.max(15, Math.round(Number(buyCreditsInputEl.value) || 60));
+        buyCreditsInputEl.value = cr;
+        updateCreditCalcPreview();
+        handleBotAction({ type: "buy-credits", credits: cr }, buyCreditsBtnEl);
+      });
+      updateCreditCalcPreview();
+
+      // Deployment buttons -> spend Credits or top-up shortfall
       const deployAddBtn = document.getElementById("deploy-add-btn");
       deployAddBtn.addEventListener("click", () => {
         const bots = Number(document.getElementById("deploy-bot-select").value) || 4;
         handleBotAction({
           type: "buy",
           title: `${bots} GLORY BOTS`,
-          subtitle: `${bots / 4} Squads • Bot Squad Add`,
+          subtitle: `${bots / 4} Squads • Guild Bot Order`,
           unitPriceInr: bots * state.ratePerBotInr,
           botCredits: bots
         }, deployAddBtn);
@@ -2395,34 +2710,43 @@
           return {
             ok: false,
             reason: !clean
-              ? "Koi UTR number enter nahi kiya gaya hai. Kripya apna valid 12-digit UPI UTR enter karein."
-              : "Submitted UTR invalid ya unverified hai (12-digit valid UPI UTR zaroori hai). Isliye payment verify nahi hua aur access unlock nahi kiya gaya."
+              ? "Kripya apna 12-digit UPI UTR number enter karein."
+              : "Kripya apna sahi 12-digit numeric UPI UTR number check karke dobara enter karein."
           };
         }
         return { ok: true };
       }
 
-      function showUtrStatusModal({ tag, isPending, title, enteredUtr, reason, triggerEl }) {
+      function showUtrStatusModal({ tag, isSuccess, title, enteredUtr, reason, subnote, triggerEl }) {
+        const cardEl = document.getElementById("utr-status-card");
         const tagEl = document.getElementById("utr-err-tag");
         const titleEl = document.getElementById("utr-err-title");
+        const refBox = document.getElementById("utr-err-ref-box");
+        const subEl = document.getElementById("utr-err-subnote");
         const checkBtn = document.getElementById("utr-err-check-btn");
         const retryBtn = document.getElementById("utr-err-retry-btn");
+        const okStyle = Boolean(isSuccess);
+
+        if (cardEl) cardEl.style.borderColor = okStyle ? "rgba(16,185,129,0.55)" : "rgba(245,158,11,0.55)";
         if (tagEl) {
-          tagEl.textContent = tag || "Verification Failed";
-          tagEl.className = "hud-tag " + (isPending ? "hud-tag-gold" : "hud-tag-red");
+          tagEl.textContent = tag || (okStyle ? "Order Confirmed" : "Pending Verification");
+          tagEl.className = "hud-tag " + (okStyle ? "hud-tag-green" : "hud-tag-gold");
         }
         if (titleEl) {
-          titleEl.textContent = title || "Payment Not Verified";
-          titleEl.style.color = isPending ? "#fbbf24" : "#ff7a85";
+          titleEl.textContent = title || "Order Received";
+          titleEl.style.color = okStyle ? "#34d399" : "#fbbf24";
         }
-        if (checkBtn) checkBtn.classList.toggle("hidden", !isPending);
-        if (retryBtn) retryBtn.classList.toggle("hidden", Boolean(isPending));
-        if (utrInlineErrEl) {
-          utrInlineErrEl.textContent = reason;
-          utrInlineErrEl.classList.remove("hidden");
+        if (refBox) {
+          refBox.style.background = okStyle ? "rgba(16,185,129,0.1)" : "rgba(245,158,11,0.1)";
+          refBox.style.borderColor = okStyle ? "rgba(16,185,129,0.35)" : "rgba(245,158,11,0.35)";
         }
-        document.getElementById("utr-err-value").textContent = enteredUtr || "(empty)";
-        document.getElementById("utr-err-reason").textContent = reason;
+        if (subEl) {
+          subEl.textContent = subnote || "Admin verify karte hi aapke Wallet Credits / Order Status live update ho jayenge.";
+        }
+        if (checkBtn) checkBtn.classList.remove("hidden");
+        if (retryBtn) retryBtn.classList.add("hidden");
+        document.getElementById("utr-err-value").textContent = enteredUtr || "—";
+        document.getElementById("utr-err-reason").textContent = reason || GUILD_DEFAULT_MSG;
         openModal("utr-error-modal", triggerEl || paySubmitBtn);
       }
 
@@ -2481,10 +2805,14 @@
             if (next) executeBotAction(next);
           } else if (state.credits > prevCredits || newlyVerified) {
             closeModal("utr-error-modal");
+            const payView = document.getElementById("view-payment");
+            if (payView && !payView.classList.contains("hidden")) {
+              switchTab(lastBrowseTab || "home");
+            }
             const diff = state.credits - prevCredits;
-            const msg = diff > 0 ? `Admin verified your order! +${diff} Credits added!` : "Your order was verified by Admin!";
+            const msg = diff > 0 ? `Admin verified your payment! +${diff} Credits added!` : "Admin verified your order!";
             showToast("✅ " + msg, "ok");
-            notifyPhone("FFGLORY — Payment Verified!", msg, "ffglory-order-ok");
+            notifyPhone("FFGLORY — Verified!", msg, "ffglory-order-ok");
           } else if (newlyRejected) {
             closeModal("utr-error-modal");
             showToast("❌ Order rejected by Admin — check History", "warn");
@@ -2501,10 +2829,14 @@
       }
 
       async function syncAdminFromServer({ silent = true } = {}) {
-        if (!isHttpServerMode() || !adminToken) return false;
+        if (!isHttpServerMode() || !adminToken) {
+          updateSyncPill(serverOnline);
+          return false;
+        }
         try {
           const data = await apiFetch("/api/admin/orders", { admin: true });
           serverOnline = true;
+          updateSyncPill(true);
           const nextOrders = Array.isArray(data.orders) ? data.orders : [];
 
           if (knownAdminOrderIds === null) {
@@ -2513,10 +2845,10 @@
             const brandNew = nextOrders.filter(o => !knownAdminOrderIds.has(o.id));
             for (const o of brandNew) {
               knownAdminOrderIds.add(o.id);
-              const targetTxt = o.targetId ? `ID: ${o.targetId}` : "Access Pass";
+              const targetTxt = o.targetId ? `ID: ${o.targetId}` : (Number(o.botCredits) > 0 ? `+${o.botCredits} Cr` : "Access Pass");
               const botsTxt = Number(o.botsCount) > 0 ? ` · ${o.botsCount} Bots` : "";
               showToast(`🔔 New Order: ${o.title} (${targetTxt})`, "ok");
-              notifyPhone("FFGLORY — New Order!", `${o.title}${botsTxt} · ${targetTxt} · UTR: ${o.utr} (${o.amountDisplay})`, o.id);
+              notifyPhone("FFGLORY — New Order!", `${o.title}${botsTxt} · ${targetTxt} · Ref: ${o.utr} (${o.amountDisplay})`, o.id);
             }
           }
 
@@ -2534,7 +2866,9 @@
               adminAlertConfig = {
                 ntfyTopic: data.settings.ntfyTopic || "",
                 telegramBotToken: data.settings.telegramBotToken || "",
-                telegramChatId: data.settings.telegramChatId || ""
+                telegramChatId: data.settings.telegramChatId || "",
+                telegramEnvConfigured: Boolean(data.settings.telegramEnvConfigured),
+                hasTelegramToken: Boolean(data.settings.hasTelegramToken)
               };
             }
             const settingsForm = document.getElementById("admin-settings-form");
@@ -2550,20 +2884,18 @@
             adminUnlocked = false;
             saveAdminToken("");
             renderAdmin();
+          } else {
+            updateSyncPill(false);
           }
           return false;
         }
       }
 
-      // Submit UTR payment
+      // Submit UTR payment (No Guild ID requested on QR/UTR checkout)
       const paySubmitBtn = document.getElementById("pay-submit-btn");
-      const payTargetInputEl = document.getElementById("pay-target-id-input");
       const utrInputEl = document.getElementById("utr-input");
       const utrInlineErrEl = document.getElementById("utr-inline-error");
 
-      payTargetInputEl.addEventListener("input", () => {
-        if (utrInlineErrEl) utrInlineErrEl.classList.add("hidden");
-      });
       utrInputEl.addEventListener("input", () => {
         if (utrInlineErrEl) utrInlineErrEl.classList.add("hidden");
       });
@@ -2586,35 +2918,15 @@
 
       document.getElementById("payment-submit-form").addEventListener("submit", async e => {
         e.preventDefault();
-        const targetId = payTargetInputEl.value.trim();
         const utr = utrInputEl.value.trim();
-
-        if (!activePayment.isAccessPass && !targetId) {
-          const msg = activePayment.category === "likes"
-            ? "Kripya apna Target Player UID enter karein."
-            : "Kripya apna Target Guild ID enter karein.";
-          if (utrInlineErrEl) {
-            utrInlineErrEl.textContent = msg;
-            utrInlineErrEl.classList.remove("hidden");
-          }
-          payTargetInputEl.focus();
-          return;
-        }
-        if (targetId) {
-          if (activePayment.category === "likes") document.getElementById("likes-uid-input").value = targetId;
-          else if (!activePayment.isAccessPass) document.getElementById("guild-id-input").value = targetId;
-        }
 
         const localCheck = validateUtrFormat(utr);
         if (!localCheck.ok) {
-          showUtrStatusModal({
-            tag: "Verification Failed",
-            isPending: false,
-            title: "Payment Not Verified — Access Locked",
-            enteredUtr: utr,
-            reason: localCheck.reason,
-            triggerEl: paySubmitBtn
-          });
+          if (utrInlineErrEl) {
+            utrInlineErrEl.textContent = localCheck.reason;
+            utrInlineErrEl.classList.remove("hidden");
+          }
+          utrInputEl.focus();
           return;
         }
 
@@ -2634,7 +2946,7 @@
               body: {
                 clientId,
                 title: orderTitle,
-                targetId,
+                targetId: "",
                 serverLabel,
                 botsCount: totalBots,
                 qty: activePayment.qty,
@@ -2647,14 +2959,19 @@
             });
             serverOnline = true;
             updateSyncPill(true);
+            utrInputEl.value = "";
             await syncUserFromServer({ silent: true });
+            if (adminUnlocked) syncAdminFromServer({ silent: true });
             if (!resp.verified) {
               showUtrStatusModal({
-                tag: "Verification Pending",
-                isPending: true,
-                title: "Sent to Admin — Pending Verify",
+                tag: "UTR Submitted",
+                isSuccess: true,
+                title: "Order Received — Pending Verify",
                 enteredUtr: utr,
-                reason: resp.reason || "Aapka order Admin Panel mein bhej diya gaya hai. Admin verify karte hi aapke phone par update ho jayega.",
+                reason: resp.reason || GUILD_DEFAULT_MSG,
+                subnote: activePayment.isAccessPass
+                  ? "Admin verify karte hi aapka Website Access live unlock ho jayega."
+                  : `Admin verify karte hi +${totalCredits} Credits aapke Wallet mein add ho jayenge.`,
                 triggerEl: paySubmitBtn
               });
               return;
@@ -2670,14 +2987,11 @@
             return;
           } catch (err) {
             if (err && err.status && err.status >= 400 && err.status < 500) {
-              showUtrStatusModal({
-                tag: "Verification Failed",
-                isPending: false,
-                title: "Payment Not Verified — Access Locked",
-                enteredUtr: utr,
-                reason: err.message || "Order submit nahi hua.",
-                triggerEl: paySubmitBtn
-              });
+              if (utrInlineErrEl) {
+                utrInlineErrEl.textContent = err.message || "Kripya sahi 12-digit UTR number check karein.";
+                utrInlineErrEl.classList.remove("hidden");
+              }
+              utrInputEl.focus();
               return;
             }
           }
@@ -2688,7 +3002,7 @@
           id: "ORD-" + Date.now(),
           clientId,
           title: orderTitle,
-          targetId,
+          targetId: "",
           serverLabel,
           botsCount: totalBots,
           qty: activePayment.qty,
@@ -2700,15 +3014,20 @@
           credited: false,
           date: new Date().toLocaleString()
         });
+        utrInputEl.value = "";
         saveState();
         renderProfile();
         renderAdmin();
+        renderHistory();
         showUtrStatusModal({
-          tag: "Verification Pending",
-          isPending: true,
-          title: "Access Locked — Verification Pending",
+          tag: "UTR Submitted",
+          isSuccess: true,
+          title: "Order Received — Pending Verify",
           enteredUtr: utr,
-          reason: "Aapka order submit ho gaya hai (Pending Verification). Admin (/9906) verify karne ke baad hi access unlock hoga.",
+          reason: GUILD_DEFAULT_MSG,
+          subnote: activePayment.isAccessPass
+            ? "Admin verify karte hi Website Access unlock ho jayega."
+            : `Admin verify karte hi +${totalCredits} Credits wallet mein add ho jayenge.`,
           triggerEl: paySubmitBtn
         });
       });
@@ -2936,6 +3255,47 @@
         showToast("Admin configuration saved", "ok");
       });
 
+      document.getElementById("adm-tg-detect-btn").addEventListener("click", async () => {
+        if (!serverOnline || !adminToken) {
+          showToast("Deploy & login on Render Web Service first to auto-detect Chat ID", "warn");
+          return;
+        }
+        const rawTok = document.getElementById("adm-tg-token-input").value.trim();
+        try {
+          const resp = await apiFetch("/api/admin/telegram/detect", {
+            method: "POST",
+            admin: true,
+            body: { telegramBotToken: rawTok }
+          });
+          if (resp.chatId) document.getElementById("adm-tg-chat-input").value = resp.chatId;
+          await syncAdminFromServer({ silent: true });
+          showToast(`✓ Chat ID detected (${resp.chatId}) & test alert sent!`, "ok");
+        } catch (err) {
+          showToast(err.message || "Chat ID detect failed", "warn");
+        }
+      });
+
+      document.getElementById("adm-tg-test-btn").addEventListener("click", async () => {
+        if (!serverOnline || !adminToken) {
+          showToast("Deploy & login on Render Web Service first to send test alert", "warn");
+          return;
+        }
+        try {
+          const resp = await apiFetch("/api/admin/telegram/test", {
+            method: "POST",
+            admin: true,
+            body: {
+              telegramBotToken: document.getElementById("adm-tg-token-input").value.trim(),
+              telegramChatId: document.getElementById("adm-tg-chat-input").value.trim(),
+              ntfyTopic: document.getElementById("adm-ntfy-input").value.trim()
+            }
+          });
+          showToast("🔔 " + (resp.detail || "Test Alert Sent!"), "ok");
+        } catch (err) {
+          showToast(err.message || "Test Alert failed", "warn");
+        }
+      });
+
       // History filters
       document.querySelectorAll("#history-filters .filter-pill").forEach(btn => {
         btn.addEventListener("click", () => {
@@ -3008,7 +3368,15 @@
           setInterval(() => {
             syncUserFromServer({ silent: true });
             if (adminUnlocked) syncAdminFromServer({ silent: true });
-          }, 3000);
+          }, 2500);
+        }
+        if (typeof document.addEventListener === "function") {
+          document.addEventListener("visibilitychange", () => {
+            if (document.visibilityState === "visible") {
+              syncUserFromServer({ silent: true });
+              if (adminUnlocked) syncAdminFromServer({ silent: true });
+            }
+          });
         }
         if (typeof window.addEventListener === "function") {
           window.addEventListener("focus", () => {

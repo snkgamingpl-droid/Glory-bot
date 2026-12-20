@@ -5,3 +5,10 @@ services:
     buildCommand: "python3 --version"
     startCommand: "python3 server.py"
     healthCheckPath: /healthz
+    envVars:
+      - key: TELEGRAM_BOT_TOKEN
+        sync: false
+      - key: TELEGRAM_CHAT_ID
+        sync: false
+      - key: NTFY_TOPIC
+        sync: false

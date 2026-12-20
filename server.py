@@ -15,6 +15,7 @@ from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
+import urllib.error
 import urllib.request
 
 BASE_DIR = Path(__file__).resolve().parent
@@ -122,30 +123,79 @@ def serialize_settings(row: sqlite3.Row) -> dict:
     }
 
 
+def effective_alert_config(row: sqlite3.Row) -> tuple[str, str, str]:
+    ntfy_topic = (row["ntfy_topic"] or os.environ.get("NTFY_TOPIC", "")).strip()
+    tg_token = (row["telegram_bot_token"] or os.environ.get("TELEGRAM_BOT_TOKEN", "")).strip()
+    tg_chat = (row["telegram_chat_id"] or os.environ.get("TELEGRAM_CHAT_ID", "")).strip()
+    return ntfy_topic, tg_token, tg_chat
+
+
 def serialize_admin_settings(row: sqlite3.Row) -> dict:
     base = serialize_settings(row)
-    base["ntfyTopic"] = row["ntfy_topic"]
+    ntfy_topic, tg_token, tg_chat = effective_alert_config(row)
+    base["ntfyTopic"] = ntfy_topic
     base["telegramBotToken"] = row["telegram_bot_token"]
-    base["telegramChatId"] = row["telegram_chat_id"]
+    base["telegramChatId"] = tg_chat
+    base["telegramEnvConfigured"] = bool(os.environ.get("TELEGRAM_BOT_TOKEN", "").strip())
+    base["hasTelegramToken"] = bool(tg_token)
     return base
+
+
+def _parse_chat_ids(raw: str) -> list[str]:
+    out = []
+    for part in re.split(r"[\s,]+", (raw or "").strip()):
+        if re.fullmatch(r"-?\d{4,20}", part):
+            out.append(part)
+    return out
+
+
+def send_telegram_text(tg_token: str, raw_chats: str, text: str) -> tuple[bool, str]:
+    if not re.fullmatch(r"\d{5,15}:[A-Za-z0-9_-]{20,64}", tg_token or ""):
+        return False, "Invalid or missing Telegram Bot Token"
+    chat_ids = _parse_chat_ids(raw_chats)
+    if not chat_ids:
+        return False, "Valid numeric Telegram Chat ID missing"
+    last_err = ""
+    sent_any = False
+    for chat_id in chat_ids:
+        payload = json.dumps({"chat_id": chat_id, "text": text}).encode("utf-8")
+        req = urllib.request.Request(
+            f"https://api.telegram.org/bot{tg_token}/sendMessage",
+            data=payload,
+            headers={"Content-Type": "application/json"},
+            method="POST",
+        )
+        try:
+            with urllib.request.urlopen(req, timeout=8) as resp:
+                if resp.status == 200:
+                    sent_any = True
+        except urllib.error.HTTPError as e:
+            try:
+                err_body = json.loads(e.read().decode("utf-8"))
+                last_err = err_body.get("description") or f"HTTP {e.code}"
+            except Exception:
+                last_err = f"HTTP {e.code}"
+        except Exception as e:
+            last_err = str(e)
+    return sent_any, ("OK" if sent_any else (last_err or "Telegram send failed"))
 
 
 def send_admin_background_alert(order_data: dict, s_row: sqlite3.Row) -> None:
     """Fire optional closed-browser push notifications (ntfy.sh / Telegram) asynchronously."""
-    ntfy_topic = (s_row["ntfy_topic"] or "").strip()
-    tg_token = (s_row["telegram_bot_token"] or "").strip()
-    tg_chat = (s_row["telegram_chat_id"] or "").strip()
+    ntfy_topic, tg_token, tg_chat = effective_alert_config(s_row)
     if not ntfy_topic and not (tg_token and tg_chat):
         return
 
     bots = int(order_data.get("botsCount") or 0)
-    target = order_data.get("targetId") or "Website Access"
+    target = order_data.get("targetId") or (
+        f"+{order_data.get('botCredits')} Credits" if int(order_data.get("botCredits") or 0) > 0 else "Website Access"
+    )
     msg = (
         f"New Order: {order_data.get('title')}\n"
-        f"ID/UID: {target}\n"
+        f"ID/Type: {target}\n"
         f"Bots: {bots}\n"
         f"Amount: {order_data.get('amountDisplay')}\n"
-        f"UTR: {order_data.get('utr')}\n"
+        f"Ref/UTR: {order_data.get('utr')}\n"
         f"Status: {order_data.get('status')}"
     )
 
@@ -161,18 +211,8 @@ def send_admin_background_alert(order_data: dict, s_row: sqlite3.Row) -> None:
                 urllib.request.urlopen(req, timeout=6).read()
             except Exception:
                 pass
-        if re.fullmatch(r"\d{5,15}:[A-Za-z0-9_-]{20,64}", tg_token) and re.fullmatch(r"-?\d{4,20}", tg_chat):
-            try:
-                payload = json.dumps({"chat_id": tg_chat, "text": f"🔔 FFGLORY New Order\n\n{msg}"}).encode("utf-8")
-                req = urllib.request.Request(
-                    f"https://api.telegram.org/bot{tg_token}/sendMessage",
-                    data=payload,
-                    headers={"Content-Type": "application/json"},
-                    method="POST",
-                )
-                urllib.request.urlopen(req, timeout=6).read()
-            except Exception:
-                pass
+        if tg_token and tg_chat:
+            send_telegram_text(tg_token, tg_chat, f"🔔 FFGLORY New Order\n\n{msg}")
 
     threading.Thread(target=_dispatch, daemon=True).start()
 
@@ -414,6 +454,10 @@ class DashboardHandler(BaseHTTPRequestHandler):
             self._handle_create_order(body)
             return
 
+        if path == "/api/orders/spend-credits":
+            self._handle_spend_credits(body)
+            return
+
         if path == "/api/admin/login":
             pin = str(body.get("pin", ""))
             with DB_LOCK:
@@ -455,6 +499,14 @@ class DashboardHandler(BaseHTTPRequestHandler):
             self._handle_admin_settings(body)
             return
 
+        if path == "/api/admin/telegram/detect":
+            self._handle_admin_telegram_detect(body)
+            return
+
+        if path == "/api/admin/telegram/test":
+            self._handle_admin_test_alert(body)
+            return
+
         self.send_json(HTTPStatus.NOT_FOUND, {"ok": False, "error": "Not found"})
 
     def _handle_create_order(self, body: dict) -> None:
@@ -485,18 +537,12 @@ class DashboardHandler(BaseHTTPRequestHandler):
             server_vip = bool(s_row["vip_mode"])
 
             if not server_vip:
-                if not is_access_pass and not target_id:
-                    self.send_json(
-                        HTTPStatus.BAD_REQUEST,
-                        {"ok": False, "reason": "Kripya apna Target Guild ID ya Player UID zaroor enter karein."},
-                    )
-                    return
                 if not is_valid_utr(utr):
                     self.send_json(
                         HTTPStatus.BAD_REQUEST,
                         {
                             "ok": False,
-                            "reason": "Submitted UTR invalid hai (12-digit valid UPI UTR zaroori hai). Payment verify nahi hua.",
+                            "reason": "Kripya sahi 12-digit numeric UPI UTR number enter karein.",
                         },
                     )
                     return
@@ -573,7 +619,118 @@ class DashboardHandler(BaseHTTPRequestHandler):
                 },
                 "reason": ""
                 if server_vip
-                else "Aapka order Guild ID / UTR ke sath Admin Panel mein bhej diya gaya hai (Pending Verification). Admin verify karte hi aapke phone par update ho jayega.",
+                else "Hamari team jaldi hi aapke guild mei bot add kr degi. Kripya apne guild ko default setting mei rakhe.",
+            },
+        )
+
+    def _handle_spend_credits(self, body: dict) -> None:
+        client_id = str(body.get("clientId", "")).strip()
+        if not is_valid_client_id(client_id):
+            self.send_json(HTTPStatus.BAD_REQUEST, {"ok": False, "error": "Invalid clientId"})
+            return
+
+        title = str(body.get("title", "")).strip()[:80]
+        target_id = str(body.get("targetId", "")).strip()[:40]
+        server_label = str(body.get("serverLabel", "India")).strip()[:30] or "India"
+        category = str(body.get("category", "bots")).strip().lower()
+        bots_count = max(0, min(5000, int(body.get("botsCount") or 0)))
+        req_cost = max(0, int(body.get("costCredits") or 0))
+
+        if not title or not target_id:
+            self.send_json(
+                HTTPStatus.BAD_REQUEST,
+                {"ok": False, "error": "Kripya apna Target Guild ID ya Player UID enter karein."},
+            )
+            return
+
+        with DB_LOCK:
+            cur = CONN.cursor()
+            s_row = cur.execute("SELECT * FROM settings WHERE id = 1").fetchone()
+            c_row = ensure_client(cur, client_id)
+            server_vip = bool(s_row["vip_mode"])
+            gate_on = bool(s_row["access_gate_enabled"])
+            has_access = bool(c_row["has_website_access"])
+
+            if not server_vip and gate_on and not has_access:
+                self.send_json(
+                    HTTPStatus.FORBIDDEN,
+                    {"ok": False, "code": "ACCESS_REQUIRED", "error": "One-time website access unlock required first."},
+                )
+                return
+
+            if category == "likes":
+                expected_cost = 149 if "220" in title else 80
+            else:
+                if bots_count < 4:
+                    self.send_json(HTTPStatus.BAD_REQUEST, {"ok": False, "error": "Invalid bot count"})
+                    return
+                expected_cost = bots_count * int(s_row["rate_per_bot_inr"])
+            cost = 0 if server_vip else (expected_cost or req_cost)
+
+            now = utc_now_iso()
+            if cost > 0:
+                cur.execute(
+                    "UPDATE clients SET credits = credits - ?, updated_at = ? WHERE client_id = ? AND credits >= ?",
+                    (cost, now, client_id, cost),
+                )
+                if cur.rowcount != 1:
+                    self.send_json(
+                        HTTPStatus.PAYMENT_REQUIRED,
+                        {
+                            "ok": False,
+                            "code": "INSUFFICIENT_CREDITS",
+                            "neededCredits": cost,
+                            "currentCredits": int(c_row["credits"]),
+                            "error": f"Insufficient credits ({int(c_row['credits'])}/{cost} Credits).",
+                        },
+                    )
+                    return
+
+            order_id = ("VIP-" if server_vip else "BOT-") + str(int(time.time() * 1000)) + "-" + secrets.token_hex(2)
+            status = "verified" if server_vip else "pending"
+            amount_display = "FREE" if server_vip else f"{cost} Credits"
+            utr_ref = "VIP-FREE-PASS" if server_vip else f"CR-{cost}"
+
+            cur.execute(
+                """
+                INSERT INTO orders (
+                    id, client_id, title, target_id, server_label, bots_count, qty,
+                    utr, amount_display, amount_inr, status, is_access_pass,
+                    bot_credits, credited, created_at, verified_at
+                ) VALUES (?, ?, ?, ?, ?, ?, 1, ?, ?, 0, ?, 0, 0, 1, ?, ?)
+                """,
+                (
+                    order_id,
+                    client_id,
+                    title,
+                    target_id,
+                    server_label,
+                    bots_count,
+                    utr_ref,
+                    amount_display,
+                    status,
+                    now,
+                    now if server_vip else "",
+                ),
+            )
+            CONN.commit()
+            o_row = cur.execute("SELECT * FROM orders WHERE id = ?", (order_id,)).fetchone()
+            c_row = cur.execute("SELECT * FROM clients WHERE client_id = ?", (client_id,)).fetchone()
+
+        order_json = serialize_order(o_row)
+        send_admin_background_alert(order_json, s_row)
+
+        self.send_json(
+            HTTPStatus.OK,
+            {
+                "ok": True,
+                "order": order_json,
+                "client": {
+                    "clientId": c_row["client_id"],
+                    "credits": int(c_row["credits"]),
+                    "hasWebsiteAccess": bool(c_row["has_website_access"]),
+                },
+                "message": "Hamari team jaldi hi aapke guild mei bot add kr degi. Kripya apne guild ko default setting mei rakhe.",
             },
         )
 
@@ -667,6 +824,128 @@ class DashboardHandler(BaseHTTPRequestHandler):
             new_s_row = cur.execute("SELECT * FROM settings WHERE id = 1").fetchone()
 
         self.send_json(HTTPStatus.OK, {"ok": True, "settings": serialize_admin_settings(new_s_row)})
+
+    def _handle_admin_telegram_detect(self, body: dict) -> None:
+        with DB_LOCK:
+            s_row = CONN.execute("SELECT * FROM settings WHERE id = 1").fetchone()
+            _, eff_token, _ = effective_alert_config(s_row)
+        tg_token = (str(body.get("telegramBotToken", "")).strip() or eff_token).strip()
+        if not re.fullmatch(r"\d{5,15}:[A-Za-z0-9_-]{20,64}", tg_token):
+            self.send_json(HTTPStatus.BAD_REQUEST, {"ok": False, "error": "Pehle valid Telegram Bot Token enter karein ya Render Env mein set karein."})
+            return
+
+        bot_username = ""
+        try:
+            with urllib.request.urlopen(f"https://api.telegram.org/bot{tg_token}/getMe", timeout=6) as r:
+                me = json.loads(r.read().decode("utf-8"))
+                bot_username = (me.get("result") or {}).get("username", "")
+        except Exception as e:
+            self.send_json(HTTPStatus.BAD_REQUEST, {"ok": False, "error": f"Telegram Bot Token verify nahi hua: {e}"})
+            return
+
+        try:
+            with urllib.request.urlopen(f"https://api.telegram.org/bot{tg_token}/getUpdates?limit=20", timeout=6) as r:
+                upd = json.loads(r.read().decode("utf-8"))
+        except urllib.error.HTTPError as e:
+            if e.code == 409:
+                hook_url = ""
+                try:
+                    with urllib.request.urlopen(f"https://api.telegram.org/bot{tg_token}/getWebhookInfo", timeout=6) as wr:
+                        wi = json.loads(wr.read().decode("utf-8"))
+                        hook_url = (wi.get("result") or {}).get("url", "")
+                except Exception:
+                    pass
+                self.send_json(
+                    HTTPStatus.CONFLICT,
+                    {
+                        "ok": False,
+                        "botUsername": bot_username,
+                        "webhookUrl": hook_url,
+                        "error": f"@{bot_username or 'Bot'} par webhook ({hook_url or 'active'}) laga hai, isliye auto-detect blocked hai. Telegram mein @userinfobot par /start dabakar apni numeric Chat ID yahan paste karein.",
+                    },
+                )
+                return
+            self.send_json(HTTPStatus.BAD_REQUEST, {"ok": False, "error": f"Telegram error HTTP {e.code}"})
+            return
+        except Exception as e:
+            self.send_json(HTTPStatus.BAD_REQUEST, {"ok": False, "error": str(e)})
+            return
+
+        found_chat = ""
+        for item in reversed(upd.get("result") or []):
+            msg = item.get("message") or item.get("edited_message") or item.get("my_chat_member") or {}
+            chat = msg.get("chat") or {}
+            if chat.get("id") is not None:
+                found_chat = str(chat["id"])
+                break
+        if not found_chat:
+            self.send_json(
+                HTTPStatus.NOT_FOUND,
+                {
+                    "ok": False,
+                    "botUsername": bot_username,
+                    "error": f"Koi message nahi mila. Pehle Telegram mein @{bot_username} khol kar /start bhejein, phir Detect dabayein.",
+                },
+            )
+            return
+
+        body_tok = str(body.get("telegramBotToken", "")).strip()
+        with DB_LOCK:
+            if body_tok:
+                CONN.execute(
+                    "UPDATE settings SET telegram_bot_token = ?, telegram_chat_id = ? WHERE id = 1",
+                    (body_tok, found_chat),
+                )
+            else:
+                CONN.execute("UPDATE settings SET telegram_chat_id = ? WHERE id = 1", (found_chat,))
+            CONN.commit()
+        ok_send, send_msg = send_telegram_text(tg_token, found_chat, "✅ FFGLORY Alerts Connected! Naye orders ab seedhe yahan aayenge.")
+        self.send_json(
+            HTTPStatus.OK,
+            {"ok": True, "chatId": found_chat, "botUsername": bot_username, "testSent": ok_send, "testDetail": send_msg},
+        )
+
+    def _handle_admin_test_alert(self, body: dict) -> None:
+        with DB_LOCK:
+            s_row = CONN.execute("SELECT * FROM settings WHERE id = 1").fetchone()
+            eff_ntfy, eff_token, eff_chat = effective_alert_config(s_row)
+        tg_token = (str(body.get("telegramBotToken", "")).strip() or eff_token).strip()
+        tg_chat = (str(body.get("telegramChatId", "")).strip() or eff_chat).strip()
+        ntfy_topic = (str(body.get("ntfyTopic", "")).strip() or eff_ntfy).strip()
+
+        results = []
+        any_ok = False
+        if tg_token or tg_chat:
+            ok_tg, tg_info = send_telegram_text(
+                tg_token,
+                tg_chat,
+                "🔔 FFGLORY Test Alert\nTelegram phone notification working! (Website band hone par bhi alert aayega)",
+            )
+            if ok_tg:
+                any_ok = True
+                results.append("Telegram: Sent ✓")
+            else:
+                results.append(f"Telegram: {tg_info}")
+
+        if re.fullmatch(r"[A-Za-z0-9_-]{3,64}", ntfy_topic):
+            try:
+                req = urllib.request.Request(
+                    f"https://ntfy.sh/{ntfy_topic}",
+                    data="FFGLORY Test Alert — Phone notifications active!".encode("utf-8"),
+                    headers={"Title": "FFGLORY Test Alert", "Priority": "high"},
+                    method="POST",
+                )
+                urllib.request.urlopen(req, timeout=6).read()
+                any_ok = True
+                results.append("ntfy.sh: Sent ✓")
+            except Exception as e:
+                results.append(f"ntfy.sh: {e}")
+
+        if not results:
+            self.send_json(HTTPStatus.BAD_REQUEST, {"ok": False, "error": "Pehle Telegram Token + Chat ID ya ntfy Topic set karein."})
+            return
+        status = HTTPStatus.OK if any_ok else HTTPStatus.BAD_REQUEST
+        self.send_json(status, {"ok": any_ok, "detail": " | ".join(results), "error": " | ".join(results) if not any_ok else ""})
 
 
 def run() -> None:
