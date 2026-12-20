@@ -1,0 +1,2 @@
+# Pure Python 3 standard library backend (http.server + sqlite3)
+# No external pip packages required for Render deployment.

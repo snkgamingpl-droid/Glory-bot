@@ -1,0 +1,8 @@
+{
+  "name": "FFGLORY Command Center",
+  "short_name": "FFGLORY",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#07080b",
+  "theme_color": "#07080b"
+}

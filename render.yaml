@@ -1,0 +1,7 @@
+services:
+  - type: web
+    name: ffglory-dashboard
+    runtime: python
+    buildCommand: "python3 --version"
+    startCommand: "python3 server.py"
+    healthCheckPath: /healthz
