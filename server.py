@@ -641,6 +641,12 @@ class DashboardHandler(BaseHTTPRequestHandler):
                         {"ok": False, "requiresAuth": True, "settings": serialize_settings(s_row), "error": "Login required"},
                     )
                     return
+                adm_emails = {normalize_email(s_row["admin_email"]), DEFAULT_ADMIN_EMAIL}
+                expected_adm = 1 if normalize_email(u_row["email"]) in adm_emails else 0
+                if int(u_row["is_admin"]) != expected_adm:
+                    cur.execute("UPDATE users SET is_admin = ? WHERE email = ?", (expected_adm, u_row["email"]))
+                    CONN.commit()
+                    u_row = cur.execute("SELECT * FROM users WHERE email = ?", (u_row["email"],)).fetchone()
                 o_rows = cur.execute(
                     "SELECT * FROM orders WHERE user_email = ? ORDER BY rowid DESC LIMIT 120",
                     (u_row["email"],),
@@ -733,19 +739,20 @@ class DashboardHandler(BaseHTTPRequestHandler):
             with DB_LOCK:
                 cur = CONN.cursor()
                 s_row = cur.execute("SELECT * FROM settings WHERE id = 1").fetchone()
+                u_row = self.get_authenticated_user(cur)
+                adm_emails = {normalize_email(s_row["admin_email"]), DEFAULT_ADMIN_EMAIL}
+                if u_row is None or not (bool(u_row["is_admin"]) or normalize_email(u_row["email"]) in adm_emails):
+                    self.send_json(HTTPStatus.FORBIDDEN, {"ok": False, "error": "Admin Panel sirf authorized Admin Gmail par hi allowed hai."})
+                    return
                 if not is_admin_pin_valid(pin, s_row["admin_pin"]):
                     self.send_json(HTTPStatus.UNAUTHORIZED, {"ok": False, "error": "Incorrect Admin Password"})
                     return
                 adm_token = secrets.token_urlsafe(32)
                 cur.execute("INSERT INTO admin_sessions (token, created_at) VALUES (?, ?)", (adm_token, utc_now_iso()))
-                admin_email = normalize_email(s_row["admin_email"] or DEFAULT_ADMIN_EMAIL) or DEFAULT_ADMIN_EMAIL
-                u_row = ensure_user(cur, admin_email, "Admin", admin_email)
                 cur.execute("UPDATE users SET is_verified = 1, has_website_access = 1, is_admin = 1 WHERE email = ?", (u_row["email"],))
-                user_token = secrets.token_urlsafe(32)
-                cur.execute("INSERT INTO user_sessions (token, email, created_at) VALUES (?, ?, ?)", (user_token, u_row["email"], utc_now_iso()))
                 CONN.commit()
                 u_row = cur.execute("SELECT * FROM users WHERE email = ?", (u_row["email"],)).fetchone()
-            self.send_json(HTTPStatus.OK, {"ok": True, "token": adm_token, "userToken": user_token, "user": serialize_user(u_row)})
+            self.send_json(HTTPStatus.OK, {"ok": True, "token": adm_token, "user": serialize_user(u_row)})
             return
 
         if path == "/api/admin/logout":
@@ -821,7 +828,7 @@ class DashboardHandler(BaseHTTPRequestHandler):
                 HTTPStatus.SERVICE_UNAVAILABLE,
                 {
                     "ok": False,
-                    "error": "Email OTP abhi configure nahi hai. Admin pehle 'Admin Login (/9906)' se login karke Google Apps Script URL save karein.",
+                    "error": "Email OTP abhi configure nahi hai. Render Settings -> Environment Variables mein BREVO_API_KEY ya GMAIL_WEBHOOK_URL add karein.",
                 },
             )
             return

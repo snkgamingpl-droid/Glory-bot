@@ -3,6 +3,6 @@
   "short_name": "FFGLORY",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#07080b",
-  "theme_color": "#07080b"
+  "background_color": "#05050a",
+  "theme_color": "#05050a"
 }
