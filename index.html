@@ -1194,9 +1194,10 @@
             </div>
           </div>
 
-          <form id="payment-submit-form">
+          <form id="payment-submit-form" novalidate>
             <label class="field-label" for="utr-input">UTR / Transaction Reference ID</label>
-            <input id="utr-input" type="text" class="input-box font-mono" placeholder="Enter 12-digit UTR after payment" required minlength="6" />
+            <input id="utr-input" type="text" autocomplete="off" class="input-box font-mono" placeholder="Enter 12-digit numeric UTR after payment" />
+            <div id="utr-inline-error" class="hidden" style="margin-bottom:12px;padding:10px 12px;border-radius:9px;background:rgba(255,70,85,0.14);border:1px solid rgba(255,70,85,0.5);color:#ffb4ba;font-size:12px;line-height:1.4;"></div>
             <button type="submit" class="btn btn-crimson btn-full" id="pay-submit-btn">I Have Paid — Submit &amp; Verify</button>
           </form>
         </div>
@@ -1413,6 +1414,31 @@
     </div>
   </div>
 
+  <!-- INVALID / UNVERIFIED UTR POPUP MODAL -->
+  <div id="utr-error-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="utr-err-title">
+    <div class="modal-card" style="border-color:rgba(255,70,85,0.65);">
+      <button type="button" class="modal-close" data-close-modal="utr-error-modal" aria-label="Close">✕</button>
+      <div style="text-align:center;">
+        <span id="utr-err-tag" class="hud-tag hud-tag-red">Verification Failed</span>
+        <h3 id="utr-err-title" class="font-display" style="font-size:23px;font-weight:700;margin-top:8px;text-transform:uppercase;color:#ff7a85;">Payment Not Verified</h3>
+        <p id="utr-err-reason" style="font-size:13px;color:#dbe4f2;margin-top:8px;line-height:1.5;">
+          Submitted UTR number valid nahi hai ya server se match nahi hua. Isliye payment verify nahi ho paya aur access unlock nahi hua hai.
+        </p>
+        <div style="margin-top:10px;padding:8px 10px;border-radius:8px;background:rgba(255,70,85,0.1);border:1px solid rgba(255,70,85,0.35);font-size:12px;">
+          Entered UTR: <span id="utr-err-value" class="font-mono" style="color:#ffd166;font-weight:700;">—</span>
+        </div>
+        <p style="font-size:11px;color:var(--muted);margin-top:8px;line-height:1.45;">
+          Kripya apni UPI app mein 12-digit UTR / Ref No. dobara check karein aur sahi number submit karein.
+        </p>
+      </div>
+
+      <div style="display:flex;flex-direction:column;gap:8px;margin-top:14px;">
+        <button type="button" class="btn btn-crimson btn-full" id="utr-err-retry-btn">Re-enter Valid 12-Digit UTR</button>
+        <button type="button" class="btn btn-ghost btn-full" data-close-modal="utr-error-modal">Close</button>
+      </div>
+    </div>
+  </div>
+
   <!-- SETTINGS MODAL -->
   <div id="settings-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="settings-title">
     <div class="modal-card" style="border-color:rgba(34,211,238,0.45);">
@@ -1432,7 +1458,7 @@
 
   <script>
     (function () {
-      const STORAGE_KEY = "ffglory_tactical_v4";
+      const STORAGE_KEY = "ffglory_tactical_v6";
 
       const BOT_PLANS = [
         { id: "bots-4",  bots: 4,  squads: "1 Squad",  glory: "10–50K Avg Glory",  tier: "Safe Starter",  priceInr: 60,  featured: false },
@@ -1855,6 +1881,8 @@
             }
             saveState();
             renderProfile();
+            renderTiersGrid();
+            renderAutolikesGrid();
             renderAdmin();
             renderHistory();
             showToast("Order verified!", "ok");
@@ -1932,17 +1960,18 @@
         const card = el.querySelector(".modal-card");
         if (card) {
           const vh = window.innerHeight || 0;
+          const scrollY = window.scrollY || window.pageYOffset || 0;
           const docH = (document.documentElement && document.documentElement.scrollHeight) || vh;
-          // Inside auto-expanding inline html_app WebViews, vh > 1050 spans the whole document height.
-          // Anchor the floating popup right near the tapped card instead of halfway down the tall container.
-          if (vh > 1050) {
+          // Inside auto-expanding inline html_app WebViews (tall vh or scrollY=0), anchor the floating popup
+          // right near the tapped element instead of off-screen.
+          if (vh > 900 || (scrollY === 0 && triggerEl && typeof triggerEl.getBoundingClientRect === "function" && triggerEl.getBoundingClientRect().top > Math.max(240, vh * 0.55))) {
             el.style.alignItems = "flex-start";
-            let topPx = 120;
+            let topPx = 80;
             if (triggerEl && typeof triggerEl.getBoundingClientRect === "function") {
               const r = triggerEl.getBoundingClientRect();
-              topPx = Math.round(r.top - 90);
+              topPx = Math.round(r.top - 110);
             }
-            const maxTop = Math.max(24, docH - 440);
+            const maxTop = Math.max(24, docH - 420);
             card.style.marginTop = Math.max(24, Math.min(maxTop, topPx)) + "px";
           } else {
             el.style.alignItems = "center";
@@ -1968,6 +1997,8 @@
         document.getElementById("pay-item-subtitle").textContent = activePayment.subtitle;
         document.getElementById("pay-qty-wrap").classList.toggle("hidden", !activePayment.allowQty);
         document.getElementById("utr-input").value = "";
+        const errBox = document.getElementById("utr-inline-error");
+        if (errBox) { errBox.textContent = ""; errBox.classList.add("hidden"); }
         updatePaymentTotal();
         switchTab("payment");
       }
@@ -2066,15 +2097,85 @@
         updatePaymentTotal();
       });
 
+      // Pluggable UTR verification hook: replace with fetch("/api/verify-utr", ...) when connecting backend
+      async function verifyPaymentWithBackend({ utr }) {
+        const clean = String(utr || "").trim();
+        const isDummySeq = clean === "123456789012" || clean === "012345678901" || clean === "987654321098";
+        const isValid12DigitUtr = /^\d{12}$/.test(clean) && !/^(\d)\1{11}$/.test(clean) && !isDummySeq;
+        if (!isValid12DigitUtr) {
+          return {
+            ok: false,
+            verified: false,
+            reason: !clean
+              ? "Koi UTR number enter nahi kiya gaya hai. Kripya apna valid 12-digit UPI UTR enter karein."
+              : "Submitted UTR invalid ya unverified hai (12-digit valid UPI UTR zaroori hai). Isliye payment verify nahi hua aur access unlock nahi kiya gaya."
+          };
+        }
+        // Fail closed on client side: never auto-grant access without real backend confirmation or Admin Verify
+        return {
+          ok: true,
+          verified: false,
+          reason: "Aapka UTR verify hone ke liye submit ho gaya hai (Pending Verification). Live backend ya Admin approval ke bina abhi website access unlock nahi hoga."
+        };
+      }
+
       // Submit UTR payment
-      document.getElementById("payment-submit-form").addEventListener("submit", e => {
+      const paySubmitBtn = document.getElementById("pay-submit-btn");
+      const utrInputEl = document.getElementById("utr-input");
+      const utrInlineErrEl = document.getElementById("utr-inline-error");
+
+      function showUtrStatusModal({ tag, isPending, title, enteredUtr, reason, triggerEl }) {
+        const tagEl = document.getElementById("utr-err-tag");
+        const titleEl = document.getElementById("utr-err-title");
+        if (tagEl) {
+          tagEl.textContent = tag || "Verification Failed";
+          tagEl.className = "hud-tag " + (isPending ? "hud-tag-gold" : "hud-tag-red");
+        }
+        if (titleEl) {
+          titleEl.textContent = title || "Payment Not Verified";
+          titleEl.style.color = isPending ? "#fbbf24" : "#ff7a85";
+        }
+        if (utrInlineErrEl) {
+          utrInlineErrEl.textContent = reason;
+          utrInlineErrEl.classList.remove("hidden");
+        }
+        document.getElementById("utr-err-value").textContent = enteredUtr || "(empty)";
+        document.getElementById("utr-err-reason").textContent = reason;
+        openModal("utr-error-modal", triggerEl || paySubmitBtn);
+      }
+
+      utrInputEl.addEventListener("input", () => {
+        if (utrInlineErrEl) utrInlineErrEl.classList.add("hidden");
+      });
+
+      document.getElementById("utr-err-retry-btn").addEventListener("click", () => {
+        closeModal("utr-error-modal");
+        utrInputEl.focus();
+        if (typeof utrInputEl.select === "function") utrInputEl.select();
+      });
+
+      document.getElementById("payment-submit-form").addEventListener("submit", async e => {
         e.preventDefault();
-        const utr = document.getElementById("utr-input").value.trim();
-        if (utr.length < 6) {
-          showToast("Please enter a valid UTR / Transaction ID", "warn");
+        const utr = utrInputEl.value.trim();
+        const verification = await verifyPaymentWithBackend({
+          utr,
+          amountInr: activePayment.unitPriceInr * activePayment.qty,
+          planTitle: activePayment.title
+        });
+        if (!verification.ok) {
+          showUtrStatusModal({
+            tag: "Verification Failed",
+            isPending: false,
+            title: "Payment Not Verified — Access Locked",
+            enteredUtr: utr,
+            reason: verification.reason,
+            triggerEl: paySubmitBtn
+          });
           return;
         }
+        if (utrInlineErrEl) utrInlineErrEl.classList.add("hidden");
         const totalInr = activePayment.unitPriceInr * activePayment.qty;
+        const isConfirmed = Boolean(verification.verified);
         state.orders.unshift({
           id: "ORD-" + Date.now(),
           title: activePayment.allowQty && activePayment.qty > 1
@@ -2082,12 +2183,27 @@
             : activePayment.title,
           utr,
           amountDisplay: formatAmount(totalInr),
-          status: activePayment.isAccessPass ? "verified" : "pending",
+          status: isConfirmed ? "verified" : "pending",
           isAccessPass: activePayment.isAccessPass,
           botCredits: activePayment.botCredits * activePayment.qty,
-          credited: !activePayment.isAccessPass && activePayment.botCredits > 0,
+          credited: isConfirmed && !activePayment.isAccessPass && activePayment.botCredits > 0,
           date: new Date().toLocaleString()
         });
+
+        if (!isConfirmed) {
+          saveState();
+          renderProfile();
+          renderAdmin();
+          showUtrStatusModal({
+            tag: "Verification Pending",
+            isPending: true,
+            title: "Access Locked — Verification Pending",
+            enteredUtr: utr,
+            reason: verification.reason,
+            triggerEl: paySubmitBtn
+          });
+          return;
+        }
 
         if (activePayment.isAccessPass) {
           state.hasWebsiteAccess = true;
@@ -2114,7 +2230,7 @@
         renderProfile();
         renderAdmin();
         switchTab("history");
-        showToast("Payment submitted! Order added to History.", "ok");
+        showToast("Payment verified! Order added to History.", "ok");
       });
 
       // Contact Email copy
