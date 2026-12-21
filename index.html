@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, viewport-fit=cover" />
   <meta name="theme-color" content="#05050a" />
   <title>FFGLORY // Tactical Guild Command</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230A84FF'/%3E%3Ctext x='16' y='21' text-anchor='middle' font-family='sans-serif' font-weight='800' font-size='14' fill='%23fff'%3EFF%3C/text%3E%3C/svg%3E" />
   <link rel="manifest" href="/manifest.webmanifest" />
   <style>
     :root {
@@ -80,8 +81,18 @@
     }
 
     @keyframes iosRippleExpand {
-      0%   { transform: scale(0); opacity: 0.45; }
+      0%   { transform: scale(0.15); opacity: 0.72; }
       100% { transform: scale(2.8); opacity: 0; }
+    }
+
+    @keyframes tapSpring {
+      0%   { transform: scale(1); }
+      38%  { transform: scale(0.93); filter: brightness(1.16); }
+      100% { transform: scale(1); filter: brightness(1); }
+    }
+
+    @keyframes btnSpin {
+      to { transform: rotate(360deg); }
     }
 
     @keyframes pulse-dot {
@@ -93,8 +104,33 @@
       animation: iosTabSlideIn 0.24s var(--ease-ios) both;
     }
 
-    button, input, select { font-family: inherit; color: inherit; }
-    button { cursor: pointer; border: none; background: none; }
+    button, input, select { font-family: inherit; color: inherit; touch-action: manipulation; }
+    button { cursor: pointer; border: none; background: none; -webkit-user-select: none; user-select: none; }
+    a { touch-action: manipulation; }
+    button, .btn, .tier-card, .credit-price-row, .cmd-tab, .auth-tab, .preset-chip, .hud-chip, .filter-pill, .icon-btn, .step-btn, .modal-close, .faq-q, .region-pill, .pw-toggle-btn {
+      position: relative;
+      overflow: hidden;
+      touch-action: manipulation;
+    }
+    .is-tapped {
+      animation: tapSpring 0.26s var(--spring) both !important;
+    }
+    .btn.is-busy, button.is-busy {
+      opacity: 0.78 !important;
+      pointer-events: none;
+      transform: scale(0.98);
+    }
+    .btn.is-busy::before, button.is-busy::before {
+      content: "";
+      width: 13px;
+      height: 13px;
+      border-radius: 999px;
+      border: 2px solid currentColor;
+      border-right-color: transparent;
+      display: inline-block;
+      flex-shrink: 0;
+      animation: btnSpin 0.65s linear infinite;
+    }
     .hidden { display: none !important; }
     .tabular-nums { font-variant-numeric: tabular-nums; }
     .font-mono { font-family: var(--font-mono); }
@@ -124,9 +160,9 @@
       position: absolute;
       border-radius: 999px;
       pointer-events: none;
-      background: radial-gradient(circle, rgba(255, 255, 255, 0.52) 0%, rgba(100, 210, 255, 0.18) 55%, transparent 100%);
-      animation: iosRippleExpand 0.54s var(--ease-ios) forwards;
-      z-index: 2;
+      background: radial-gradient(circle, rgba(255, 255, 255, 0.72) 0%, rgba(100, 210, 255, 0.34) 55%, transparent 100%);
+      animation: iosRippleExpand 0.46s var(--ease-ios) forwards;
+      z-index: 3;
     }
 
     /* FLOATING TOP HEADER (Fast GPU-safe surface) */
@@ -2053,6 +2089,61 @@
       let lastUserFingerprint = "";
       let botOrderSubmitting = false;
       let paymentSubmitting = false;
+      let userSyncInFlight = null;
+      let adminSyncInFlight = null;
+
+      function applyServerUserSnapshot(userObj, orderObj = null) {
+        if (userObj) {
+          state.email = userObj.email || state.email;
+          state.username = userObj.username || state.username;
+          state.hasPassword = Boolean(userObj.hasPassword);
+          state.credits = Number(userObj.credits) || 0;
+          state.hasWebsiteAccess = Boolean(userObj.hasWebsiteAccess);
+          state.isVerified = Boolean(userObj.isVerified);
+          state.isAdmin = Boolean(userObj.isAdmin);
+        }
+        if (orderObj && orderObj.id) {
+          const isOwnOrder = !state.email || !orderObj.userEmail || (orderObj.userEmail || "").toLowerCase() === (state.email || "").toLowerCase();
+          const idx = state.orders.findIndex(o => o.id === orderObj.id);
+          if (idx >= 0) state.orders[idx] = orderObj;
+          else if (isOwnOrder) state.orders.unshift(orderObj);
+        }
+        if (orderObj && orderObj.id && Array.isArray(adminOrders)) {
+          const aIdx = adminOrders.findIndex(o => o.id === orderObj.id);
+          if (aIdx >= 0) adminOrders[aIdx] = orderObj;
+          else adminOrders.unshift(orderObj);
+        }
+        if (userObj && userObj.email && Array.isArray(adminUsers)) {
+          const uIdx = adminUsers.findIndex(u => (u.email || "").toLowerCase() === (userObj.email || "").toLowerCase());
+          if (uIdx >= 0) adminUsers[uIdx] = userObj;
+        }
+        prevOrderStatuses = new Map(state.orders.map(o => [o.id, o.status]));
+        lastUserFingerprint = "";
+        lastAdminFingerprint = "";
+        saveState();
+        renderProfile();
+        renderTiersGrid();
+        renderHistory();
+        if (adminUnlocked) renderAdmin();
+      }
+
+      async function withButtonBusy(btn, busyLabel, fn) {
+        if (!btn) return fn();
+        if (btn.dataset.busy === "1") return;
+        const prevText = btn.textContent;
+        btn.dataset.busy = "1";
+        btn.disabled = true;
+        btn.classList.add("is-busy");
+        if (busyLabel) btn.textContent = busyLabel;
+        try {
+          return await fn();
+        } finally {
+          delete btn.dataset.busy;
+          btn.disabled = false;
+          btn.classList.remove("is-busy");
+          if (busyLabel && btn.isConnected !== false) btn.textContent = prevText;
+        }
+      }
       let activePayment = {
         title: "60 Wallet Credits",
         subtitle: "1 Credit = ₹1 · Use credits to buy Glory Bots",
@@ -2118,12 +2209,25 @@
         if (userToken) headers["X-User-Token"] = userToken;
         if (options.admin && adminToken) headers["Authorization"] = "Bearer " + adminToken;
 
-        const res = await fetch(url, {
-          method,
-          cache: "no-store",
-          headers,
-          body: options.body ? JSON.stringify(options.body) : undefined
-        });
+        const controller = typeof AbortController === "function" ? new AbortController() : null;
+        const timer = controller && typeof setTimeout === "function" ? setTimeout(() => controller.abort(), 15000) : null;
+        let res;
+        try {
+          res = await fetch(url, {
+            method,
+            cache: "no-store",
+            headers,
+            body: options.body ? JSON.stringify(options.body) : undefined,
+            signal: controller ? controller.signal : undefined
+          });
+        } catch (netErr) {
+          if (netErr && netErr.name === "AbortError") {
+            throw new Error("Server timed out — please tap again");
+          }
+          throw netErr;
+        } finally {
+          if (timer) clearTimeout(timer);
+        }
         const data = await res.json().catch(() => ({}));
         if (!res.ok) {
           const err = new Error(data.reason || data.error || ("HTTP " + res.status));
@@ -2355,7 +2459,10 @@
 
         botOrderSubmitting = true;
         const launchBtn = document.getElementById("deploy-launch-btn");
-        if (launchBtn) launchBtn.disabled = true;
+        if (launchBtn) {
+          launchBtn.disabled = true;
+          launchBtn.classList.add("is-busy");
+        }
         try {
           if (isHttpServerMode()) {
             try {
@@ -2364,7 +2471,9 @@
                 body: { title: `${bots} GLORY BOTS (VIP Free)`, targetId, serverLabel, botsCount: bots }
               });
               serverOnline = true;
-              await syncUserFromServer({ silent: true });
+              updateSyncPill(true);
+              applyServerUserSnapshot(resp.user, resp.order);
+              syncUserFromServer({ silent: true });
               if (adminUnlocked) syncAdminFromServer({ silent: true });
               showUtrStatusModal({
                 tag: "VIP Free Activated",
@@ -2419,7 +2528,10 @@
           });
         } finally {
           botOrderSubmitting = false;
-          if (launchBtn) launchBtn.disabled = false;
+          if (launchBtn) {
+            launchBtn.disabled = false;
+            launchBtn.classList.remove("is-busy");
+          }
         }
       }
 
@@ -2442,6 +2554,7 @@
         const launchBtn = document.getElementById("deploy-launch-btn");
         if (launchBtn) {
           launchBtn.disabled = true;
+          launchBtn.classList.add("is-busy");
           launchBtn.textContent = "Submitting Order...";
         }
 
@@ -2454,7 +2567,8 @@
               });
               serverOnline = true;
               updateSyncPill(true);
-              await syncUserFromServer({ silent: true });
+              applyServerUserSnapshot(resp.user, resp.order);
+              syncUserFromServer({ silent: true });
               if (adminUnlocked) syncAdminFromServer({ silent: true });
               showUtrStatusModal({
                 tag: `Credits Used: -${costCredits} Cr`,
@@ -2550,6 +2664,7 @@
           botOrderSubmitting = false;
           if (launchBtn) {
             launchBtn.disabled = false;
+            launchBtn.classList.remove("is-busy");
             renderProfile();
           }
         }
@@ -2942,43 +3057,41 @@
 
         const bindOrderButtons = root => {
           root.querySelectorAll("[data-verify-id]").forEach(btn => {
-            btn.addEventListener("click", async () => {
+            btn.addEventListener("click", () => {
               const orderId = btn.dataset.verifyId;
-              if (serverOnline && adminToken) {
+              if (!serverOnline || !adminToken) return;
+              withButtonBusy(btn, "...", async () => {
                 try {
-                  await apiFetch("/api/admin/orders/verify", { method: "POST", admin: true, body: { orderId } });
-                  await syncAdminFromServer({ silent: true });
-                  await syncUserFromServer({ silent: true });
+                  const resp = await apiFetch("/api/admin/orders/verify", { method: "POST", admin: true, body: { orderId } });
+                  applyServerUserSnapshot(null, resp.order);
                   showToast("Verified & synced with user's account!", "ok");
-                  return;
+                  Promise.all([syncAdminFromServer({ silent: true }), syncUserFromServer({ silent: true })]);
                 } catch (err) {
-                  if (err.status === 401) {
+                  if (err && err.status === 401) {
                     adminUnlocked = false;
                     saveAdminToken("");
                     renderAdmin();
                   }
-                  showToast(err.message || "Verify failed", "warn");
-                  return;
+                  showToast((err && err.message) || "Verify failed", "warn");
                 }
-              }
+              });
             });
           });
 
           root.querySelectorAll("[data-reject-id]").forEach(btn => {
-            btn.addEventListener("click", async () => {
+            btn.addEventListener("click", () => {
               const orderId = btn.dataset.rejectId;
-              if (serverOnline && adminToken) {
+              if (!serverOnline || !adminToken) return;
+              withButtonBusy(btn, "...", async () => {
                 try {
-                  await apiFetch("/api/admin/orders/reject", { method: "POST", admin: true, body: { orderId } });
-                  await syncAdminFromServer({ silent: true });
-                  await syncUserFromServer({ silent: true });
+                  const resp = await apiFetch("/api/admin/orders/reject", { method: "POST", admin: true, body: { orderId } });
+                  applyServerUserSnapshot(null, resp.order);
                   showToast("Order rejected", "warn");
-                  return;
+                  Promise.all([syncAdminFromServer({ silent: true }), syncUserFromServer({ silent: true })]);
                 } catch (err) {
-                  showToast(err.message || "Reject failed", "warn");
-                  return;
+                  showToast((err && err.message) || "Reject failed", "warn");
                 }
-              }
+              });
             });
           });
         };
@@ -3359,6 +3472,8 @@
           applyAuthGateUi();
           return false;
         }
+        if (userSyncInFlight) return userSyncInFlight;
+        userSyncInFlight = (async () => {
         try {
           const prevAccess = Boolean(state.hasWebsiteAccess);
           const prevVerified = Boolean(state.isVerified);
@@ -3454,6 +3569,8 @@
           updateSyncPill(false);
           return false;
         }
+        })().finally(() => { userSyncInFlight = null; });
+        return userSyncInFlight;
       }
 
       async function syncAdminFromServer({ silent = true } = {}) {
@@ -3461,6 +3578,8 @@
           updateSyncPill(serverOnline);
           return false;
         }
+        if (adminSyncInFlight) return adminSyncInFlight;
+        adminSyncInFlight = (async () => {
         try {
           const data = await apiFetch("/api/admin/orders", { admin: true });
           serverOnline = true;
@@ -3529,6 +3648,8 @@
           }
           return false;
         }
+        })().finally(() => { adminSyncInFlight = null; });
+        return adminSyncInFlight;
       }
 
       // Submit UTR payment (No Guild ID requested on QR/UTR checkout)
@@ -3540,15 +3661,21 @@
         if (utrInlineErrEl) utrInlineErrEl.classList.add("hidden");
       });
 
-      document.getElementById("utr-err-check-btn").addEventListener("click", async () => {
-        await syncUserFromServer({ silent: false });
-        if (state.orders[0] && state.orders[0].status === "pending") {
-          showToast("Still pending verification — please wait for Admin approval", "info");
-        }
+      document.getElementById("utr-err-check-btn").addEventListener("click", e => {
+        withButtonBusy(e.currentTarget, "Checking...", async () => {
+          await syncUserFromServer({ silent: false });
+          if (state.orders[0] && state.orders[0].status === "pending") {
+            showToast("Still pending verification — please wait for Admin approval", "info");
+          }
+        });
       });
 
-      document.getElementById("history-refresh-btn").addEventListener("click", () => syncUserFromServer({ silent: false }));
-      document.getElementById("admin-refresh-btn").addEventListener("click", () => syncAdminFromServer({ silent: false }));
+      document.getElementById("history-refresh-btn").addEventListener("click", e => {
+        withButtonBusy(e.currentTarget, "Syncing...", () => syncUserFromServer({ silent: false }));
+      });
+      document.getElementById("admin-refresh-btn").addEventListener("click", e => {
+        withButtonBusy(e.currentTarget, "Syncing...", () => syncAdminFromServer({ silent: false }));
+      });
 
       document.getElementById("utr-err-retry-btn").addEventListener("click", () => {
         closeModal("utr-error-modal");
@@ -3588,6 +3715,7 @@
 
         paymentSubmitting = true;
         paySubmitBtn.disabled = true;
+        paySubmitBtn.classList.add("is-busy");
         paySubmitBtn.textContent = "Submitting UTR...";
 
         try {
@@ -3609,7 +3737,8 @@
               serverOnline = true;
               updateSyncPill(true);
               utrInputEl.value = "";
-              await syncUserFromServer({ silent: true });
+              applyServerUserSnapshot(resp.user, resp.order);
+              syncUserFromServer({ silent: true });
               if (adminUnlocked) syncAdminFromServer({ silent: true });
               if (!resp.verified) {
                 showUtrStatusModal({
@@ -3699,6 +3828,7 @@
         } finally {
           paymentSubmitting = false;
           paySubmitBtn.disabled = false;
+          paySubmitBtn.classList.remove("is-busy");
           paySubmitBtn.textContent = "I Have Paid — Submit UTR";
         }
       });
@@ -3845,27 +3975,25 @@
         }
         if (isHttpServerMode()) {
           const btn = document.getElementById("signin-submit-btn");
-          btn.disabled = true;
-          try {
-            const resp = await apiFetch("/api/auth/login", {
-              method: "POST",
-              body: { identifier, password }
-            });
-            btn.disabled = false;
-            document.getElementById("signin-password").value = "";
-            applyLoginSuccess(resp, remember, identifier, password);
-            return;
-          } catch (err) {
-            btn.disabled = false;
-            if (err && err.data && err.data.code === "PASSWORD_NOT_SET") {
-              setAuthMode("reset");
-              document.getElementById("reset-identifier").value = err.data.email || identifier;
-              showAuthMsg(err.message);
-              return;
+          await withButtonBusy(btn, "Signing In...", async () => {
+            try {
+              const resp = await apiFetch("/api/auth/login", {
+                method: "POST",
+                body: { identifier, password }
+              });
+              document.getElementById("signin-password").value = "";
+              applyLoginSuccess(resp, remember, identifier, password);
+            } catch (err) {
+              if (err && err.data && err.data.code === "PASSWORD_NOT_SET") {
+                setAuthMode("reset");
+                document.getElementById("reset-identifier").value = err.data.email || identifier;
+                showAuthMsg(err.message);
+                return;
+              }
+              showAuthMsg((err && err.message) || "Sign In failed.");
             }
-            showAuthMsg(err.message || "Sign In failed.");
-            return;
-          }
+          });
+          return;
         }
         // Static preview fallback
         const emailGuess = identifier.includes("@") ? identifier.toLowerCase() : (identifier.toLowerCase() + "@gmail.com");
@@ -3910,32 +4038,30 @@
 
         if (isHttpServerMode()) {
           const btn = document.getElementById("signup-send-otp-btn");
-          btn.disabled = true;
-          try {
-            const resp = await apiFetch("/api/auth/send-otp", {
-              method: "POST",
-              body: { mode: "signup", email, username }
-            });
-            btn.disabled = false;
-            signupPending = { email, username, password };
-            document.getElementById("signup-otp-target").textContent = email;
-            document.getElementById("auth-signup-form").classList.add("hidden");
-            document.getElementById("auth-signup-otp-form").classList.remove("hidden");
-            showAuthMsg(resp.message || "6-digit OTP sent to your email!", true);
-            document.getElementById("signup-otp-input").focus();
-            return;
-          } catch (err) {
-            btn.disabled = false;
-            if (err && err.data && err.data.code === "ACCOUNT_EXISTS") {
-              markAccountKnown(email);
-              setAuthMode("signin");
-              document.getElementById("signin-identifier").value = email;
-              showAuthMsg(err.message);
-              return;
+          await withButtonBusy(btn, "Sending OTP...", async () => {
+            try {
+              const resp = await apiFetch("/api/auth/send-otp", {
+                method: "POST",
+                body: { mode: "signup", email, username }
+              });
+              signupPending = { email, username, password };
+              document.getElementById("signup-otp-target").textContent = email;
+              document.getElementById("auth-signup-form").classList.add("hidden");
+              document.getElementById("auth-signup-otp-form").classList.remove("hidden");
+              showAuthMsg(resp.message || "6-digit OTP sent to your email!", true);
+              document.getElementById("signup-otp-input").focus();
+            } catch (err) {
+              if (err && err.data && err.data.code === "ACCOUNT_EXISTS") {
+                markAccountKnown(email);
+                setAuthMode("signin");
+                document.getElementById("signin-identifier").value = email;
+                showAuthMsg(err.message);
+                return;
+              }
+              showAuthMsg((err && err.message) || "Failed to send OTP.");
             }
-            showAuthMsg(err.message || "Failed to send OTP.");
-            return;
-          }
+          });
+          return;
         }
         signupPending = { email, username, password };
         document.getElementById("signup-otp-target").textContent = email;
@@ -3960,28 +4086,26 @@
         }
         if (isHttpServerMode()) {
           const btn = document.getElementById("signup-verify-btn");
-          btn.disabled = true;
-          try {
-            const resp = await apiFetch("/api/auth/signup", {
-              method: "POST",
-              body: {
-                email: signupPending.email,
-                username: signupPending.username,
-                password: signupPending.password,
-                code
-              }
-            });
-            btn.disabled = false;
-            document.getElementById("signup-otp-input").value = "";
-            document.getElementById("signup-password").value = "";
-            document.getElementById("signup-confirm").value = "";
-            applyLoginSuccess(resp, true, signupPending.username || signupPending.email, signupPending.password);
-            return;
-          } catch (err) {
-            btn.disabled = false;
-            showAuthMsg(err.message || "Invalid or expired OTP.");
-            return;
-          }
+          await withButtonBusy(btn, "Creating Account...", async () => {
+            try {
+              const resp = await apiFetch("/api/auth/signup", {
+                method: "POST",
+                body: {
+                  email: signupPending.email,
+                  username: signupPending.username,
+                  password: signupPending.password,
+                  code
+                }
+              });
+              document.getElementById("signup-otp-input").value = "";
+              document.getElementById("signup-password").value = "";
+              document.getElementById("signup-confirm").value = "";
+              applyLoginSuccess(resp, true, signupPending.username || signupPending.email, signupPending.password);
+            } catch (err) {
+              showAuthMsg((err && err.message) || "Invalid or expired OTP.");
+            }
+          });
+          return;
         }
         applyLoginSuccess({
           token: "preview-tok",
@@ -4019,25 +4143,23 @@
         }
         if (isHttpServerMode()) {
           const btn = document.getElementById("reset-send-otp-btn");
-          btn.disabled = true;
-          try {
-            const resp = await apiFetch("/api/auth/send-otp", {
-              method: "POST",
-              body: { mode: "reset", identifier }
-            });
-            btn.disabled = false;
-            resetPendingIdentifier = resp.email || identifier;
-            document.getElementById("reset-otp-target").textContent = resetPendingIdentifier;
-            document.getElementById("auth-reset-send-form").classList.add("hidden");
-            document.getElementById("auth-reset-confirm-form").classList.remove("hidden");
-            showAuthMsg(resp.message || "Reset OTP sent to your email!", true);
-            document.getElementById("reset-otp-input").focus();
-            return;
-          } catch (err) {
-            btn.disabled = false;
-            showAuthMsg(err.message || "Failed to send reset OTP.");
-            return;
-          }
+          await withButtonBusy(btn, "Sending OTP...", async () => {
+            try {
+              const resp = await apiFetch("/api/auth/send-otp", {
+                method: "POST",
+                body: { mode: "reset", identifier }
+              });
+              resetPendingIdentifier = resp.email || identifier;
+              document.getElementById("reset-otp-target").textContent = resetPendingIdentifier;
+              document.getElementById("auth-reset-send-form").classList.add("hidden");
+              document.getElementById("auth-reset-confirm-form").classList.remove("hidden");
+              showAuthMsg(resp.message || "Reset OTP sent to your email!", true);
+              document.getElementById("reset-otp-input").focus();
+            } catch (err) {
+              showAuthMsg((err && err.message) || "Failed to send reset OTP.");
+            }
+          });
+          return;
         }
         resetPendingIdentifier = identifier;
         document.getElementById("reset-otp-target").textContent = identifier;
@@ -4065,25 +4187,23 @@
         }
         if (isHttpServerMode()) {
           const btn = document.getElementById("reset-confirm-btn");
-          btn.disabled = true;
-          try {
-            const resp = await apiFetch("/api/auth/reset-password", {
-              method: "POST",
-              body: { identifier: resetPendingIdentifier, code, newPassword }
-            });
-            btn.disabled = false;
-            document.getElementById("reset-otp-input").value = "";
-            document.getElementById("reset-new-password").value = "";
-            document.getElementById("reset-confirm-password").value = "";
-            document.getElementById("auth-reset-confirm-form").classList.add("hidden");
-            document.getElementById("auth-reset-send-form").classList.remove("hidden");
-            applyLoginSuccess(resp, true, resp.user.username || resp.user.email, newPassword);
-            return;
-          } catch (err) {
-            btn.disabled = false;
-            showAuthMsg(err.message || "Password reset failed.");
-            return;
-          }
+          await withButtonBusy(btn, "Saving Password...", async () => {
+            try {
+              const resp = await apiFetch("/api/auth/reset-password", {
+                method: "POST",
+                body: { identifier: resetPendingIdentifier, code, newPassword }
+              });
+              document.getElementById("reset-otp-input").value = "";
+              document.getElementById("reset-new-password").value = "";
+              document.getElementById("reset-confirm-password").value = "";
+              document.getElementById("auth-reset-confirm-form").classList.add("hidden");
+              document.getElementById("auth-reset-send-form").classList.remove("hidden");
+              applyLoginSuccess(resp, true, resp.user.username || resp.user.email, newPassword);
+            } catch (err) {
+              showAuthMsg((err && err.message) || "Password reset failed.");
+            }
+          });
+          return;
         }
         setAuthMode("signin");
         showAuthMsg("Password reset (Preview)", true);
@@ -4124,22 +4244,27 @@
         const pin = document.getElementById("admin-pin-input").value;
         const err = document.getElementById("admin-login-error");
         if (isHttpServerMode()) {
-          try {
-            const resp = await apiFetch("/api/admin/login", { method: "POST", body: { pin } });
-            err.classList.add("hidden");
-            document.getElementById("admin-pin-input").value = "";
-            saveAdminToken(resp.token);
-            adminUnlocked = true;
-            await syncAdminFromServer({ silent: true });
-            renderAdmin();
-            showToast("Admin Panel Unlocked", "ok");
-            return;
-          } catch (ex) {
-            if (ex && ex.status === 401) {
-              err.classList.remove("hidden");
-              return;
+          const btn = e.currentTarget.querySelector('button[type="submit"]');
+          await withButtonBusy(btn, "Unlocking...", async () => {
+            try {
+              const resp = await apiFetch("/api/admin/login", { method: "POST", body: { pin } });
+              err.classList.add("hidden");
+              document.getElementById("admin-pin-input").value = "";
+              saveAdminToken(resp.token);
+              adminUnlocked = true;
+              await syncAdminFromServer({ silent: true });
+              renderAdmin();
+              showToast("Admin Panel Unlocked", "ok");
+            } catch (ex) {
+              if (ex && (ex.status === 401 || ex.status === 403)) {
+                err.textContent = ex.message || "Incorrect Admin Password";
+                err.classList.remove("hidden");
+                return;
+              }
+              showToast((ex && ex.message) || "Server error — please retry", "warn");
             }
-          }
+          });
+          return;
         }
         if (!isAdminPinValid(pin)) {
           err.classList.remove("hidden");
@@ -4162,19 +4287,25 @@
         showToast("Admin Panel Locked", "info");
       });
 
-      document.getElementById("admin-vip-toggle-btn").addEventListener("click", async () => {
+      document.getElementById("admin-vip-toggle-btn").addEventListener("click", e => {
         const nextVip = !state.vipMode;
         if (serverOnline && adminToken) {
-          try {
-            await apiFetch("/api/admin/settings", { method: "POST", admin: true, body: { vipMode: nextVip } });
-            await syncUserFromServer({ silent: true });
-            await syncAdminFromServer({ silent: true });
-            showToast(state.vipMode ? "★ VIP Free Mode ON — All Users Free!" : "VIP Free Mode Disabled", state.vipMode ? "ok" : "info");
-            return;
-          } catch (err) {
-            showToast(err.message || "Update failed", "warn");
-            return;
-          }
+          withButtonBusy(e.currentTarget, "Updating...", async () => {
+            try {
+              await apiFetch("/api/admin/settings", { method: "POST", admin: true, body: { vipMode: nextVip } });
+              state.vipMode = nextVip;
+              if (state.vipMode) state.hasWebsiteAccess = true;
+              saveState();
+              renderProfile();
+              renderTiersGrid();
+              renderAdmin();
+              showToast(state.vipMode ? "★ VIP Free Mode ON — All Users Free!" : "VIP Free Mode Disabled", state.vipMode ? "ok" : "info");
+              Promise.all([syncUserFromServer({ silent: true }), syncAdminFromServer({ silent: true })]);
+            } catch (err) {
+              showToast((err && err.message) || "Update failed", "warn");
+            }
+          });
+          return;
         }
         state.vipMode = nextVip;
         if (state.vipMode) state.hasWebsiteAccess = true;
@@ -4206,7 +4337,7 @@
         renderSelectedUserCard(e.target.value);
       });
 
-      async function manageSelectedUser(payload, okMsg) {
+      async function manageSelectedUser(payload, okMsg, btn = null, busyLabel = "Updating...") {
         const targetEmail = document.getElementById("adm-lookup-email-input").value.trim().toLowerCase();
         if (!targetEmail || !targetEmail.includes("@")) {
           showToast("Please enter or select a user email first", "warn");
@@ -4216,43 +4347,56 @@
           showToast("Admin login on live server is required", "warn");
           return;
         }
-        try {
-          const resp = await apiFetch("/api/admin/users/manage", {
-            method: "POST",
-            admin: true,
-            body: { email: targetEmail, ...payload }
-          });
-          await syncAdminFromServer({ silent: true });
-          await syncUserFromServer({ silent: true });
-          renderSelectedUserCard(targetEmail);
-          if (resp && resp.emailSent === true) {
-            showToast(`${okMsg} Email sent!`, "ok");
-          } else if (resp && resp.emailSent === false) {
-            showToast(`${okMsg} (Email failed: ${resp.emailDetail || "Check Email Settings"})`, "warn");
-          } else {
-            showToast(okMsg, "ok");
+        await withButtonBusy(btn, busyLabel, async () => {
+          try {
+            const resp = await apiFetch("/api/admin/users/manage", {
+              method: "POST",
+              admin: true,
+              body: { email: targetEmail, ...payload }
+            });
+            if (resp && resp.user) {
+              if ((resp.user.email || "").toLowerCase() === (state.email || "").toLowerCase()) {
+                applyServerUserSnapshot(resp.user);
+              } else {
+                const uIdx = adminUsers.findIndex(u => (u.email || "").toLowerCase() === (resp.user.email || "").toLowerCase());
+                if (uIdx >= 0) adminUsers[uIdx] = resp.user;
+                else adminUsers.unshift(resp.user);
+                renderAdmin();
+              }
+            }
+            renderSelectedUserCard(targetEmail);
+            if (resp && resp.emailQueued) {
+              showToast(`${okMsg} Email queued!`, "ok");
+            } else if (resp && resp.emailSent === true) {
+              showToast(`${okMsg} Email sent!`, "ok");
+            } else if (resp && resp.emailSent === false) {
+              showToast(`${okMsg} (Email failed: ${resp.emailDetail || "Check Email Settings"})`, "warn");
+            } else {
+              showToast(okMsg, "ok");
+            }
+            Promise.all([syncAdminFromServer({ silent: true }), syncUserFromServer({ silent: true })]);
+          } catch (err) {
+            showToast((err && err.message) || "User update failed", "warn");
           }
-        } catch (err) {
-          showToast(err.message || "User update failed", "warn");
-        }
+        });
       }
 
-      document.getElementById("adm-user-add-cr-btn").addEventListener("click", () => {
+      document.getElementById("adm-user-add-cr-btn").addEventListener("click", e => {
         const amt = Math.max(1, Math.round(Number(document.getElementById("adm-credit-delta-input").value) || 0));
-        manageSelectedUser({ deltaCredits: amt }, `+${amt} Bonus Credits added & synced!`);
+        manageSelectedUser({ deltaCredits: amt }, `+${amt} Bonus Credits added & synced!`, e.currentTarget, "Adding...");
       });
-      document.getElementById("adm-user-deduct-cr-btn").addEventListener("click", () => {
+      document.getElementById("adm-user-deduct-cr-btn").addEventListener("click", e => {
         const amt = Math.max(1, Math.round(Number(document.getElementById("adm-credit-delta-input").value) || 0));
-        manageSelectedUser({ deltaCredits: -amt }, `−${amt} Credits deducted & synced!`);
+        manageSelectedUser({ deltaCredits: -amt }, `−${amt} Credits deducted & synced!`, e.currentTarget, "Updating...");
       });
-      document.getElementById("adm-user-verify-btn").addEventListener("click", () => {
-        manageSelectedUser({ setVerified: true }, "Account Verified + Email sent!");
+      document.getElementById("adm-user-verify-btn").addEventListener("click", e => {
+        manageSelectedUser({ setVerified: true }, "Account Verified + Email sent!", e.currentTarget, "Verifying...");
       });
-      document.getElementById("adm-user-access-btn").addEventListener("click", () => {
+      document.getElementById("adm-user-access-btn").addEventListener("click", e => {
         const em = document.getElementById("adm-lookup-email-input").value.trim().toLowerCase();
         const found = adminUsers.find(u => (u.email || "").toLowerCase() === em);
         const nextAcc = found ? !found.hasWebsiteAccess : true;
-        manageSelectedUser({ unlockAccess: nextAcc }, nextAcc ? "Access Unlocked for user!" : "Access Reset for user");
+        manageSelectedUser({ unlockAccess: nextAcc }, nextAcc ? "Access Unlocked for user!" : "Access Reset for user", e.currentTarget, "Updating...");
       });
 
       document.getElementById("adm-qr-file").addEventListener("change", e => {
@@ -4264,8 +4408,7 @@
           if (serverOnline && adminToken) {
             try {
               await apiFetch("/api/admin/settings", { method: "POST", admin: true, body: { customQrDataUrl: qrData } });
-              await syncUserFromServer({ silent: true });
-              await syncAdminFromServer({ silent: true });
+              await Promise.all([syncUserFromServer({ silent: true }), syncAdminFromServer({ silent: true })]);
               showToast("Custom QR synced to all users!", "ok");
               return;
             } catch {}
@@ -4278,26 +4421,28 @@
         reader.readAsDataURL(file);
       });
 
-      document.getElementById("adm-email-test-btn").addEventListener("click", async () => {
+      document.getElementById("adm-email-test-btn").addEventListener("click", e => {
         if (!serverOnline || !adminToken) {
           showToast("Admin login on live server is required", "warn");
           return;
         }
-        try {
-          const resp = await apiFetch("/api/admin/email/test", {
-            method: "POST",
-            admin: true,
-            body: {
-              supportEmail: document.getElementById("adm-email-input").value.trim()
-            }
-          });
-          showToast("📧 " + (resp.detail || "Test Email Sent!"), "ok");
-        } catch (err) {
-          showToast(err.message || "Test Email failed", "warn");
-        }
+        withButtonBusy(e.currentTarget, "Sending...", async () => {
+          try {
+            const resp = await apiFetch("/api/admin/email/test", {
+              method: "POST",
+              admin: true,
+              body: {
+                supportEmail: document.getElementById("adm-email-input").value.trim()
+              }
+            });
+            showToast("📧 " + (resp.detail || "Test Email Sent!"), "ok");
+          } catch (err) {
+            showToast((err && err.message) || "Test Email failed", "warn");
+          }
+        });
       });
 
-      document.getElementById("admin-settings-form").addEventListener("submit", async e => {
+      document.getElementById("admin-settings-form").addEventListener("submit", e => {
         e.preventDefault();
         const nextRate = Math.max(1, Number(document.getElementById("adm-rate-input").value) || 15);
         const nextFee = Math.max(0, Number(document.getElementById("adm-access-fee-input").value) || 500);
@@ -4306,28 +4451,37 @@
         const newPin = document.getElementById("adm-new-pin-input").value.trim();
 
         if (serverOnline && adminToken) {
-          try {
-            await apiFetch("/api/admin/settings", {
-              method: "POST",
-              admin: true,
-              body: {
-                ratePerBotInr: nextRate,
-                accessFeeInr: nextFee,
-                accessGateEnabled: nextGate,
-                supportEmail: nextEmail,
-                adminEmail: nextEmail,
-                newAdminPin: newPin
-              }
-            });
-            document.getElementById("adm-new-pin-input").value = "";
-            await syncUserFromServer({ silent: true });
-            await syncAdminFromServer({ silent: true });
-            showToast("All Admin settings saved & live synced!", "ok");
-            return;
-          } catch (err) {
-            showToast(err.message || "Save failed", "warn");
-            return;
-          }
+          const saveBtn = e.currentTarget.querySelector('button[type="submit"]');
+          withButtonBusy(saveBtn, "Saving...", async () => {
+            try {
+              await apiFetch("/api/admin/settings", {
+                method: "POST",
+                admin: true,
+                body: {
+                  ratePerBotInr: nextRate,
+                  accessFeeInr: nextFee,
+                  accessGateEnabled: nextGate,
+                  supportEmail: nextEmail,
+                  adminEmail: nextEmail,
+                  newAdminPin: newPin
+                }
+              });
+              document.getElementById("adm-new-pin-input").value = "";
+              state.ratePerBotInr = nextRate;
+              state.accessFeeInr = nextFee;
+              state.accessGateEnabled = nextGate;
+              state.supportEmail = nextEmail;
+              saveState();
+              renderProfile();
+              renderTiersGrid();
+              renderAdmin();
+              showToast("All Admin settings saved & live synced!", "ok");
+              Promise.all([syncUserFromServer({ silent: true }), syncAdminFromServer({ silent: true })]);
+            } catch (err) {
+              showToast((err && err.message) || "Save failed", "warn");
+            }
+          });
+          return;
         }
 
         state.ratePerBotInr = nextRate;
@@ -4345,21 +4499,23 @@
         showToast("Admin configuration saved", "ok");
       });
 
-      document.getElementById("adm-tg-test-btn").addEventListener("click", async () => {
+      document.getElementById("adm-tg-test-btn").addEventListener("click", e => {
         if (!serverOnline || !adminToken) {
           showToast("Admin login on live server is required", "warn");
           return;
         }
-        try {
-          const resp = await apiFetch("/api/admin/telegram/test", {
-            method: "POST",
-            admin: true,
-            body: {}
-          });
-          showToast("🔔 " + (resp.detail || "Test Alert Sent!"), "ok");
-        } catch (err) {
-          showToast(err.message || "Test Alert failed", "warn");
-        }
+        withButtonBusy(e.currentTarget, "Testing...", async () => {
+          try {
+            const resp = await apiFetch("/api/admin/telegram/test", {
+              method: "POST",
+              admin: true,
+              body: {}
+            });
+            showToast("🔔 " + (resp.detail || "Test Alert Sent!"), "ok");
+          } catch (err) {
+            showToast((err && err.message) || "Test Alert failed", "warn");
+          }
+        });
       });
 
       // History filters
@@ -4379,7 +4535,7 @@
         document.getElementById("settings-new-pw-input").value = "";
         openModal("settings-modal", openSettingsBtn);
       });
-      document.getElementById("settings-save-btn").addEventListener("click", async () => {
+      document.getElementById("settings-save-btn").addEventListener("click", e => {
         const nextName = document.getElementById("settings-name-input").value.trim() || state.username || "Guild Leader";
         const curPw = document.getElementById("settings-current-pw-input").value;
         const newPw = document.getElementById("settings-new-pw-input").value;
@@ -4387,42 +4543,46 @@
           showToast("New password must be at least 6 characters", "warn");
           return;
         }
-        if (serverOnline && userToken) {
-          try {
-            const resp = await apiFetch("/api/client/profile", {
-              method: "POST",
-              body: { username: nextName, currentPassword: curPw, newPassword: newPw }
-            });
-            state.username = (resp.user && resp.user.username) || resp.username || nextName;
-            if (resp.user) state.hasPassword = Boolean(resp.user.hasPassword);
-          } catch (err) {
-            showToast((err && err.message) || "Profile update failed", "warn");
-            return;
+        withButtonBusy(e.currentTarget, "Saving...", async () => {
+          if (serverOnline && userToken) {
+            try {
+              const resp = await apiFetch("/api/client/profile", {
+                method: "POST",
+                body: { username: nextName, currentPassword: curPw, newPassword: newPw }
+              });
+              state.username = (resp.user && resp.user.username) || resp.username || nextName;
+              if (resp.user) state.hasPassword = Boolean(resp.user.hasPassword);
+            } catch (err) {
+              showToast((err && err.message) || "Profile update failed", "warn");
+              return;
+            }
+          } else {
+            state.username = nextName;
           }
-        } else {
-          state.username = nextName;
-        }
-        document.getElementById("settings-current-pw-input").value = "";
-        document.getElementById("settings-new-pw-input").value = "";
-        saveState();
-        renderProfile();
-        closeModal("settings-modal");
-        showToast(newPw ? "Profile & Password updated" : "Profile updated", "ok");
+          document.getElementById("settings-current-pw-input").value = "";
+          document.getElementById("settings-new-pw-input").value = "";
+          saveState();
+          renderProfile();
+          closeModal("settings-modal");
+          showToast(newPw ? "Profile & Password updated" : "Profile updated", "ok");
+        });
       });
       document.getElementById("settings-logout-btn").addEventListener("click", doLogout);
 
-      // Fast Touch Ripple Feedback
+      // Instant Click Spring & Radial Ripple Feedback across all interactive controls
       if (typeof document.addEventListener === "function") {
-        document.addEventListener("pointerdown", e => {
-          const target = e.target && e.target.closest
-            ? e.target.closest(".btn, .tier-card, .credit-price-row, .cmd-tab, .auth-tab, .preset-chip, .hud-chip, .filter-pill, .icon-btn, .step-btn")
-            : null;
+        let lastRippleTs = 0;
+        const triggerTapFeedback = (target, clientX, clientY) => {
           if (!target || target.disabled) return;
-          const rect = target.getBoundingClientRect();
-          if (!rect.width || !rect.height) return;
-          const size = Math.max(rect.width, rect.height);
-          const x = (e.clientX ? (e.clientX - rect.left) : rect.width / 2) - size / 2;
-          const y = (e.clientY ? (e.clientY - rect.top) : rect.height / 2) - size / 2;
+          target.classList.remove("is-tapped");
+          if (typeof target.offsetWidth === "number") void target.offsetWidth;
+          target.classList.add("is-tapped");
+          setTimeout(() => target.classList.remove("is-tapped"), 280);
+          const rect = typeof target.getBoundingClientRect === "function" ? target.getBoundingClientRect() : null;
+          if (!rect || !rect.width || !rect.height) return;
+          const size = Math.max(rect.width, rect.height) * 1.15;
+          const x = (clientX ? (clientX - rect.left) : rect.width / 2) - size / 2;
+          const y = (clientY ? (clientY - rect.top) : rect.height / 2) - size / 2;
           const rip = document.createElement("span");
           rip.className = "ios-ripple";
           rip.style.width = size + "px";
@@ -4430,7 +4590,19 @@
           rip.style.left = x + "px";
           rip.style.top = y + "px";
           target.appendChild(rip);
-          setTimeout(() => rip.remove(), 500);
+          setTimeout(() => rip.remove(), 480);
+        };
+        const tapSelector = ".btn, .tier-card, .credit-price-row, .cmd-tab, .auth-tab, .preset-chip, .hud-chip, .filter-pill, .icon-btn, .step-btn, .modal-close, .faq-q, .region-pill, .pw-toggle-btn, .text-link-btn, [data-pick-user]";
+        document.addEventListener("pointerdown", e => {
+          const target = e.target && e.target.closest ? e.target.closest(tapSelector) : null;
+          if (!target) return;
+          lastRippleTs = Date.now();
+          triggerTapFeedback(target, e.clientX, e.clientY);
+        }, { passive: true });
+        document.addEventListener("click", e => {
+          if (Date.now() - lastRippleTs < 400) return;
+          const target = e.target && e.target.closest ? e.target.closest(tapSelector) : null;
+          if (target) triggerTapFeedback(target, e.clientX, e.clientY);
         }, { passive: true });
       }
 
@@ -4458,7 +4630,7 @@
             if (typeof document !== "undefined" && document.visibilityState === "hidden") return;
             syncUserFromServer({ silent: true });
             if (adminUnlocked) syncAdminFromServer({ silent: true });
-          }, 5000);
+          }, 8000);
         }
         if (typeof document.addEventListener === "function") {
           document.addEventListener("visibilitychange", () => {

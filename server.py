@@ -241,6 +241,38 @@ class _TursoConnection:
         affected = int(result.get("affected_row_count") or 0)
         return rows, affected
 
+    def execute_batch(self, statements: list[tuple[str, tuple]]) -> list[tuple[list[_TursoRow], int]]:
+        if not statements:
+            return []
+        reqs = [
+            {
+                "type": "execute",
+                "stmt": {"sql": sql, "args": [_encode_turso_arg(p) for p in (params or ())]},
+            }
+            for sql, params in statements
+        ]
+        reqs.append({"type": "close"})
+        payload = json.dumps({"baton": None, "requests": reqs}).encode("utf-8")
+        data = self._post_pipeline(payload)
+        results = data.get("results") or []
+        if len(results) < len(statements):
+            raise RuntimeError("Turso returned incomplete pipeline results")
+        out: list[tuple[list[_TursoRow], int]] = []
+        for idx in range(len(statements)):
+            item = results[idx]
+            if item.get("type") == "error":
+                err_msg = (item.get("error") or {}).get("message") or "Turso SQL error"
+                raise RuntimeError(err_msg)
+            result = ((item.get("response") or {}).get("result")) or {}
+            cols = [str(c.get("name") or "") for c in (result.get("cols") or [])]
+            rows = [
+                _TursoRow(cols, [_decode_turso_cell(cell) for cell in row])
+                for row in (result.get("rows") or [])
+            ]
+            affected = int(result.get("affected_row_count") or 0)
+            out.append((rows, affected))
+        return out
+
 
 def open_database_connection():
     if DB_IS_TURSO:
@@ -252,6 +284,20 @@ def open_database_connection():
 
 DB_LOCK = threading.Lock()
 CONN = open_database_connection()
+
+
+def batch_query(statements: list[tuple[str, tuple]]) -> list[list]:
+    """Execute multiple read/DDL statements in 1 round-trip on Turso or sequentially on SQLite."""
+    if not statements:
+        return []
+    if DB_IS_TURSO:
+        return [rows for rows, _ in CONN.execute_batch(statements)]
+    cur = CONN.cursor()
+    out: list[list] = []
+    for sql, params in statements:
+        cur.execute(sql, params)
+        out.append(cur.fetchall() if cur.description else [])
+    return out
 
 
 def utc_now_iso() -> str:
@@ -331,137 +377,163 @@ def _ensure_columns(cur: sqlite3.Cursor, table: str, cols: list[tuple[str, str]]
 
 def init_db() -> None:
     with DB_LOCK:
-        cur = CONN.cursor()
+        ddl_statements: list[tuple[str, tuple]] = []
         if not DB_IS_TURSO:
-            cur.execute("PRAGMA journal_mode=WAL;")
-            cur.execute("PRAGMA synchronous=NORMAL;")
+            ddl_statements.append(("PRAGMA journal_mode=WAL;", ()))
+            ddl_statements.append(("PRAGMA synchronous=NORMAL;", ()))
 
-        cur.execute(
-            """
-            CREATE TABLE IF NOT EXISTS settings (
-                id INTEGER PRIMARY KEY CHECK (id = 1),
-                rate_per_bot_inr INTEGER NOT NULL DEFAULT 15,
-                access_fee_inr INTEGER NOT NULL DEFAULT 500,
-                access_gate_enabled INTEGER NOT NULL DEFAULT 1,
-                vip_mode INTEGER NOT NULL DEFAULT 0,
-                support_email TEXT NOT NULL DEFAULT 'snkgamingpl@gmail.com',
-                custom_qr_data_url TEXT NOT NULL DEFAULT '',
-                admin_pin TEXT NOT NULL DEFAULT '/9906',
-                ntfy_topic TEXT NOT NULL DEFAULT '',
-                telegram_bot_token TEXT NOT NULL DEFAULT '',
-                telegram_chat_id TEXT NOT NULL DEFAULT '',
-                gmail_webhook_url TEXT NOT NULL DEFAULT '',
-                brevo_api_key TEXT NOT NULL DEFAULT '',
-                gmail_app_password TEXT NOT NULL DEFAULT '',
-                admin_email TEXT NOT NULL DEFAULT 'snkgamingpl@gmail.com'
-            );
-            """
-        )
-        _ensure_columns(
-            cur,
-            "settings",
+        ddl_statements.extend(
             [
-                ("ntfy_topic", "TEXT NOT NULL DEFAULT ''"),
-                ("telegram_bot_token", "TEXT NOT NULL DEFAULT ''"),
-                ("telegram_chat_id", "TEXT NOT NULL DEFAULT ''"),
-                ("gmail_webhook_url", "TEXT NOT NULL DEFAULT ''"),
-                ("brevo_api_key", "TEXT NOT NULL DEFAULT ''"),
-                ("gmail_app_password", "TEXT NOT NULL DEFAULT ''"),
-                ("admin_email", "TEXT NOT NULL DEFAULT 'snkgamingpl@gmail.com'"),
-            ],
+                (
+                    """
+                    CREATE TABLE IF NOT EXISTS settings (
+                        id INTEGER PRIMARY KEY CHECK (id = 1),
+                        rate_per_bot_inr INTEGER NOT NULL DEFAULT 15,
+                        access_fee_inr INTEGER NOT NULL DEFAULT 500,
+                        access_gate_enabled INTEGER NOT NULL DEFAULT 1,
+                        vip_mode INTEGER NOT NULL DEFAULT 0,
+                        support_email TEXT NOT NULL DEFAULT 'snkgamingpl@gmail.com',
+                        custom_qr_data_url TEXT NOT NULL DEFAULT '',
+                        admin_pin TEXT NOT NULL DEFAULT '/9906',
+                        ntfy_topic TEXT NOT NULL DEFAULT '',
+                        telegram_bot_token TEXT NOT NULL DEFAULT '',
+                        telegram_chat_id TEXT NOT NULL DEFAULT '',
+                        gmail_webhook_url TEXT NOT NULL DEFAULT '',
+                        brevo_api_key TEXT NOT NULL DEFAULT '',
+                        gmail_app_password TEXT NOT NULL DEFAULT '',
+                        admin_email TEXT NOT NULL DEFAULT 'snkgamingpl@gmail.com'
+                    );
+                    """,
+                    (),
+                ),
+                ("INSERT OR IGNORE INTO settings (id) VALUES (1);", ()),
+                (
+                    """
+                    CREATE TABLE IF NOT EXISTS users (
+                        email TEXT PRIMARY KEY,
+                        username TEXT NOT NULL DEFAULT 'Guild Leader',
+                        username_lower TEXT NOT NULL DEFAULT '',
+                        password_hash TEXT NOT NULL DEFAULT '',
+                        credits INTEGER NOT NULL DEFAULT 0,
+                        has_website_access INTEGER NOT NULL DEFAULT 0,
+                        is_verified INTEGER NOT NULL DEFAULT 0,
+                        is_admin INTEGER NOT NULL DEFAULT 0,
+                        created_at TEXT NOT NULL,
+                        updated_at TEXT NOT NULL
+                    );
+                    """,
+                    (),
+                ),
+                (
+                    """
+                    CREATE TABLE IF NOT EXISTS otp_codes (
+                        email TEXT PRIMARY KEY,
+                        code TEXT NOT NULL,
+                        expires_at INTEGER NOT NULL,
+                        attempts INTEGER NOT NULL DEFAULT 0
+                    );
+                    """,
+                    (),
+                ),
+                (
+                    """
+                    CREATE TABLE IF NOT EXISTS user_sessions (
+                        token TEXT PRIMARY KEY,
+                        email TEXT NOT NULL,
+                        created_at TEXT NOT NULL
+                    );
+                    """,
+                    (),
+                ),
+                (
+                    """
+                    CREATE TABLE IF NOT EXISTS orders (
+                        id TEXT PRIMARY KEY,
+                        client_id TEXT NOT NULL DEFAULT '',
+                        user_email TEXT NOT NULL DEFAULT '',
+                        title TEXT NOT NULL,
+                        target_id TEXT NOT NULL DEFAULT '',
+                        server_label TEXT NOT NULL DEFAULT 'India',
+                        bots_count INTEGER NOT NULL DEFAULT 0,
+                        qty INTEGER NOT NULL DEFAULT 1,
+                        utr TEXT NOT NULL,
+                        amount_display TEXT NOT NULL,
+                        amount_inr INTEGER NOT NULL DEFAULT 0,
+                        credit_cost INTEGER NOT NULL DEFAULT 0,
+                        status TEXT NOT NULL DEFAULT 'pending',
+                        is_access_pass INTEGER NOT NULL DEFAULT 0,
+                        bot_credits INTEGER NOT NULL DEFAULT 0,
+                        credited INTEGER NOT NULL DEFAULT 0,
+                        created_at TEXT NOT NULL,
+                        verified_at TEXT NOT NULL DEFAULT ''
+                    );
+                    """,
+                    (),
+                ),
+                (
+                    """
+                    CREATE TABLE IF NOT EXISTS admin_sessions (
+                        token TEXT PRIMARY KEY,
+                        created_at TEXT NOT NULL
+                    );
+                    """,
+                    (),
+                ),
+            ]
         )
-        cur.execute("INSERT OR IGNORE INTO settings (id) VALUES (1);")
+        batch_query(ddl_statements)
 
-        cur.execute(
-            """
-            CREATE TABLE IF NOT EXISTS users (
-                email TEXT PRIMARY KEY,
-                username TEXT NOT NULL DEFAULT 'Guild Leader',
-                username_lower TEXT NOT NULL DEFAULT '',
-                password_hash TEXT NOT NULL DEFAULT '',
-                credits INTEGER NOT NULL DEFAULT 0,
-                has_website_access INTEGER NOT NULL DEFAULT 0,
-                is_verified INTEGER NOT NULL DEFAULT 0,
-                is_admin INTEGER NOT NULL DEFAULT 0,
-                created_at TEXT NOT NULL,
-                updated_at TEXT NOT NULL
-            );
-            """
-        )
-        _ensure_columns(
-            cur,
-            "users",
+        pragma_rows = batch_query(
             [
-                ("username_lower", "TEXT NOT NULL DEFAULT ''"),
-                ("password_hash", "TEXT NOT NULL DEFAULT ''"),
-            ],
+                ("PRAGMA table_info(settings)", ()),
+                ("PRAGMA table_info(users)", ()),
+                ("PRAGMA table_info(orders)", ()),
+            ]
         )
-        cur.execute("CREATE INDEX IF NOT EXISTS idx_users_username_lower ON users(username_lower);")
-
-        cur.execute(
-            """
-            CREATE TABLE IF NOT EXISTS otp_codes (
-                email TEXT PRIMARY KEY,
-                code TEXT NOT NULL,
-                expires_at INTEGER NOT NULL,
-                attempts INTEGER NOT NULL DEFAULT 0
-            );
-            """
-        )
-
-        cur.execute(
-            """
-            CREATE TABLE IF NOT EXISTS user_sessions (
-                token TEXT PRIMARY KEY,
-                email TEXT NOT NULL,
-                created_at TEXT NOT NULL
-            );
-            """
-        )
-
-        cur.execute(
-            """
-            CREATE TABLE IF NOT EXISTS orders (
-                id TEXT PRIMARY KEY,
-                client_id TEXT NOT NULL DEFAULT '',
-                user_email TEXT NOT NULL DEFAULT '',
-                title TEXT NOT NULL,
-                target_id TEXT NOT NULL DEFAULT '',
-                server_label TEXT NOT NULL DEFAULT 'India',
-                bots_count INTEGER NOT NULL DEFAULT 0,
-                qty INTEGER NOT NULL DEFAULT 1,
-                utr TEXT NOT NULL,
-                amount_display TEXT NOT NULL,
-                amount_inr INTEGER NOT NULL DEFAULT 0,
-                credit_cost INTEGER NOT NULL DEFAULT 0,
-                status TEXT NOT NULL DEFAULT 'pending',
-                is_access_pass INTEGER NOT NULL DEFAULT 0,
-                bot_credits INTEGER NOT NULL DEFAULT 0,
-                credited INTEGER NOT NULL DEFAULT 0,
-                created_at TEXT NOT NULL,
-                verified_at TEXT NOT NULL DEFAULT ''
-            );
-            """
-        )
-        _ensure_columns(
-            cur,
-            "orders",
+        mig_specs = [
+            (
+                "settings",
+                {r[1] for r in pragma_rows[0]},
+                [
+                    ("ntfy_topic", "TEXT NOT NULL DEFAULT ''"),
+                    ("telegram_bot_token", "TEXT NOT NULL DEFAULT ''"),
+                    ("telegram_chat_id", "TEXT NOT NULL DEFAULT ''"),
+                    ("gmail_webhook_url", "TEXT NOT NULL DEFAULT ''"),
+                    ("brevo_api_key", "TEXT NOT NULL DEFAULT ''"),
+                    ("gmail_app_password", "TEXT NOT NULL DEFAULT ''"),
+                    ("admin_email", "TEXT NOT NULL DEFAULT 'snkgamingpl@gmail.com'"),
+                ],
+            ),
+            (
+                "users",
+                {r[1] for r in pragma_rows[1]},
+                [
+                    ("username_lower", "TEXT NOT NULL DEFAULT ''"),
+                    ("password_hash", "TEXT NOT NULL DEFAULT ''"),
+                ],
+            ),
+            (
+                "orders",
+                {r[1] for r in pragma_rows[2]},
+                [
+                    ("user_email", "TEXT NOT NULL DEFAULT ''"),
+                    ("credit_cost", "INTEGER NOT NULL DEFAULT 0"),
+                ],
+            ),
+        ]
+        post_statements: list[tuple[str, tuple]] = []
+        for table, existing_cols, cols in mig_specs:
+            for col, ddl in cols:
+                if col not in existing_cols:
+                    post_statements.append((f"ALTER TABLE {table} ADD COLUMN {col} {ddl};", ()))
+        post_statements.extend(
             [
-                ("user_email", "TEXT NOT NULL DEFAULT ''"),
-                ("credit_cost", "INTEGER NOT NULL DEFAULT 0"),
-            ],
+                ("CREATE INDEX IF NOT EXISTS idx_users_username_lower ON users(username_lower);", ()),
+                ("CREATE INDEX IF NOT EXISTS idx_orders_email ON orders(user_email);", ()),
+                ("CREATE INDEX IF NOT EXISTS idx_orders_utr ON orders(utr);", ()),
+            ]
         )
-        cur.execute("CREATE INDEX IF NOT EXISTS idx_orders_email ON orders(user_email);")
-        cur.execute("CREATE INDEX IF NOT EXISTS idx_orders_utr ON orders(utr);")
-
-        cur.execute(
-            """
-            CREATE TABLE IF NOT EXISTS admin_sessions (
-                token TEXT PRIMARY KEY,
-                created_at TEXT NOT NULL
-            );
-            """
-        )
+        batch_query(post_statements)
         CONN.commit()
 
 
@@ -602,13 +674,10 @@ def find_user_by_identifier(cur: sqlite3.Cursor, identifier: str) -> sqlite3.Row
     if "@" in raw:
         return cur.execute("SELECT * FROM users WHERE email = ?", (normalize_email(raw),)).fetchone()
     key = normalize_username_key(raw)
-    row = cur.execute("SELECT * FROM users WHERE username_lower = ?", (key,)).fetchone()
-    if row is not None:
-        return row
-    matches = cur.execute("SELECT * FROM users WHERE LOWER(username) = ?", (key,)).fetchall()
-    if len(matches) == 1:
-        return matches[0]
-    return None
+    return cur.execute(
+        "SELECT * FROM users WHERE username_lower = ? OR LOWER(username) = ? LIMIT 1",
+        (key, key),
+    ).fetchone()
 
 
 def build_clean_email_html(title: str, intro: str, highlight_label: str, highlight_value: str, footer: str) -> str:
@@ -794,17 +863,24 @@ def send_telegram_text(tg_token: str, raw_chats: str, text: str) -> tuple[bool, 
 
 
 def compute_stats(cur: sqlite3.Cursor) -> dict:
-    row = cur.execute(
-        """
-        SELECT
-            COALESCE(SUM(CASE WHEN status = 'verified' THEN amount_inr ELSE 0 END), 0) AS total_inr,
-            COALESCE(SUM(CASE WHEN bots_count > 0 AND status != 'rejected' THEN bots_count ELSE 0 END), 0) AS total_bots,
-            COALESCE(SUM(CASE WHEN status = 'pending' AND target_id = '' THEN 1 ELSE 0 END), 0) AS pending_utrs,
-            COALESCE(SUM(CASE WHEN status = 'pending' AND target_id != '' THEN 1 ELSE 0 END), 0) AS pending_bots
-        FROM orders
-        """
-    ).fetchone()
-    u_row = cur.execute("SELECT COUNT(*) AS cnt FROM users").fetchone()
+    res = batch_query(
+        [
+            (
+                """
+                SELECT
+                    COALESCE(SUM(CASE WHEN status = 'verified' THEN amount_inr ELSE 0 END), 0) AS total_inr,
+                    COALESCE(SUM(CASE WHEN bots_count > 0 AND status != 'rejected' THEN bots_count ELSE 0 END), 0) AS total_bots,
+                    COALESCE(SUM(CASE WHEN status = 'pending' AND target_id = '' THEN 1 ELSE 0 END), 0) AS pending_utrs,
+                    COALESCE(SUM(CASE WHEN status = 'pending' AND target_id != '' THEN 1 ELSE 0 END), 0) AS pending_bots
+                FROM orders
+                """,
+                (),
+            ),
+            ("SELECT COUNT(*) AS cnt FROM users", ()),
+        ]
+    )
+    row = res[0][0]
+    u_row = res[1][0]
     return {
         "totalVerifiedInr": int(row["total_inr"]),
         "totalBotsOrdered": int(row["total_bots"]),
@@ -814,29 +890,35 @@ def compute_stats(cur: sqlite3.Cursor) -> dict:
     }
 
 
-def send_admin_background_alert(order_data: dict, s_row: sqlite3.Row, stats: dict) -> None:
+def send_admin_background_alert(order_data: dict, s_row: sqlite3.Row, stats: dict | None = None) -> None:
     ntfy_topic, tg_token, tg_chat = effective_alert_config(s_row)
     if not ntfy_topic and not (tg_token and tg_chat):
         return
 
-    bots = int(order_data.get("botsCount") or 0)
-    is_bot_order = bool(order_data.get("targetId"))
-    target_line = f"Guild ID: {order_data['targetId']}" if is_bot_order else (
-        f"+{order_data.get('botCredits')} Credits" if int(order_data.get("botCredits") or 0) > 0 else "One-Time Website Access"
-    )
-    msg = (
-        f"Type: {'Guild Bot Order' if is_bot_order else 'Payment / Credit UTR'}\n"
-        f"User Gmail: {order_data.get('userEmail')}\n"
-        f"Order: {order_data.get('title')}\n"
-        f"{target_line}\n"
-        f"Bots Count: {bots}\n"
-        f"Amount: {order_data.get('amountDisplay')}\n"
-        f"Ref / UTR: {order_data.get('utr')}\n"
-        f"Status: {order_data.get('status')}\n"
-        f"Total Bots All Orders: {stats.get('totalBotsOrdered', 0)} | Verified Revenue: ₹{stats.get('totalVerifiedInr', 0)}"
-    )
-
     def _dispatch() -> None:
+        st = stats
+        if st is None:
+            try:
+                with DB_LOCK:
+                    st = compute_stats(CONN.cursor())
+            except Exception:
+                st = {"totalBotsOrdered": 0, "totalVerifiedInr": 0}
+        bots = int(order_data.get("botsCount") or 0)
+        is_bot_order = bool(order_data.get("targetId"))
+        target_line = f"Guild ID: {order_data['targetId']}" if is_bot_order else (
+            f"+{order_data.get('botCredits')} Credits" if int(order_data.get("botCredits") or 0) > 0 else "One-Time Website Access"
+        )
+        msg = (
+            f"Type: {'Guild Bot Order' if is_bot_order else 'Payment / Credit UTR'}\n"
+            f"User Gmail: {order_data.get('userEmail')}\n"
+            f"Order: {order_data.get('title')}\n"
+            f"{target_line}\n"
+            f"Bots Count: {bots}\n"
+            f"Amount: {order_data.get('amountDisplay')}\n"
+            f"Ref / UTR: {order_data.get('utr')}\n"
+            f"Status: {order_data.get('status')}\n"
+            f"Total Bots All Orders: {st.get('totalBotsOrdered', 0)} | Verified Revenue: ₹{st.get('totalVerifiedInr', 0)}"
+        )
         if re.fullmatch(r"[A-Za-z0-9_-]{3,64}", ntfy_topic):
             try:
                 req = urllib.request.Request(
@@ -952,16 +1034,19 @@ class DashboardHandler(BaseHTTPRequestHandler):
         tok = self.get_user_token()
         if not tok:
             return None
-        sess = cur.execute("SELECT email FROM user_sessions WHERE token = ?", (tok,)).fetchone()
-        if sess is None:
-            return None
-        return cur.execute("SELECT * FROM users WHERE email = ?", (sess["email"],)).fetchone()
+        return cur.execute(
+            "SELECT u.* FROM user_sessions s JOIN users u ON u.email = s.email WHERE s.token = ?",
+            (tok,),
+        ).fetchone()
 
-    def is_admin_authenticated(self) -> bool:
+    def get_admin_bearer_token(self) -> str:
         auth = self.headers.get("Authorization", "")
         if not auth.startswith("Bearer "):
-            return False
-        token = auth[7:].strip()
+            return ""
+        return auth[7:].strip()
+
+    def is_admin_authenticated(self) -> bool:
+        token = self.get_admin_bearer_token()
         if not token:
             return False
         with DB_LOCK:
@@ -1023,26 +1108,48 @@ class DashboardHandler(BaseHTTPRequestHandler):
             return
 
         if path == "/api/bootstrap":
+            tok = self.get_user_token()
             with DB_LOCK:
-                cur = CONN.cursor()
-                s_row = cur.execute("SELECT * FROM settings WHERE id = 1").fetchone()
-                u_row = self.get_authenticated_user(cur)
+                if not tok:
+                    s_row = CONN.execute("SELECT * FROM settings WHERE id = 1").fetchone()
+                    self.send_json(
+                        HTTPStatus.UNAUTHORIZED,
+                        {"ok": False, "requiresAuth": True, "settings": serialize_settings(s_row), "error": "Login required"},
+                    )
+                    return
+                res = batch_query(
+                    [
+                        ("SELECT * FROM settings WHERE id = 1", ()),
+                        ("SELECT u.* FROM user_sessions s JOIN users u ON u.email = s.email WHERE s.token = ?", (tok,)),
+                        (
+                            """
+                            SELECT o.*
+                            FROM orders o
+                            JOIN user_sessions s ON s.email = o.user_email
+                            WHERE s.token = ?
+                            ORDER BY o.rowid DESC
+                            LIMIT 120
+                            """,
+                            (tok,),
+                        ),
+                    ]
+                )
+                s_row = res[0][0]
+                u_row = res[1][0] if res[1] else None
                 if u_row is None:
                     self.send_json(
                         HTTPStatus.UNAUTHORIZED,
                         {"ok": False, "requiresAuth": True, "settings": serialize_settings(s_row), "error": "Login required"},
                     )
                     return
+                o_rows = res[2]
                 adm_emails = {normalize_email(s_row["admin_email"]), DEFAULT_ADMIN_EMAIL}
                 expected_adm = 1 if normalize_email(u_row["email"]) in adm_emails else 0
                 if int(u_row["is_admin"]) != expected_adm:
+                    cur = CONN.cursor()
                     cur.execute("UPDATE users SET is_admin = ? WHERE email = ?", (expected_adm, u_row["email"]))
                     CONN.commit()
                     u_row = cur.execute("SELECT * FROM users WHERE email = ?", (u_row["email"],)).fetchone()
-                o_rows = cur.execute(
-                    "SELECT * FROM orders WHERE user_email = ? ORDER BY rowid DESC LIMIT 120",
-                    (u_row["email"],),
-                ).fetchall()
             self.send_json(
                 HTTPStatus.OK,
                 {
@@ -1055,15 +1162,46 @@ class DashboardHandler(BaseHTTPRequestHandler):
             return
 
         if path == "/api/admin/orders":
-            if not self.is_admin_authenticated():
+            adm_tok = self.get_admin_bearer_token()
+            if not adm_tok:
                 self.send_json(HTTPStatus.UNAUTHORIZED, {"ok": False, "error": "Admin authentication required"})
                 return
             with DB_LOCK:
-                cur = CONN.cursor()
-                s_row = cur.execute("SELECT * FROM settings WHERE id = 1").fetchone()
-                o_rows = cur.execute("SELECT * FROM orders ORDER BY rowid DESC LIMIT 300").fetchall()
-                u_rows = cur.execute("SELECT * FROM users ORDER BY updated_at DESC LIMIT 300").fetchall()
-                stats = compute_stats(cur)
+                res = batch_query(
+                    [
+                        ("SELECT token FROM admin_sessions WHERE token = ?", (adm_tok,)),
+                        ("SELECT * FROM settings WHERE id = 1", ()),
+                        ("SELECT * FROM orders ORDER BY rowid DESC LIMIT 300", ()),
+                        ("SELECT * FROM users ORDER BY updated_at DESC LIMIT 300", ()),
+                        (
+                            """
+                            SELECT
+                                COALESCE(SUM(CASE WHEN status = 'verified' THEN amount_inr ELSE 0 END), 0) AS total_inr,
+                                COALESCE(SUM(CASE WHEN bots_count > 0 AND status != 'rejected' THEN bots_count ELSE 0 END), 0) AS total_bots,
+                                COALESCE(SUM(CASE WHEN status = 'pending' AND target_id = '' THEN 1 ELSE 0 END), 0) AS pending_utrs,
+                                COALESCE(SUM(CASE WHEN status = 'pending' AND target_id != '' THEN 1 ELSE 0 END), 0) AS pending_bots
+                            FROM orders
+                            """,
+                            (),
+                        ),
+                        ("SELECT COUNT(*) AS cnt FROM users", ()),
+                    ]
+                )
+            if not res[0]:
+                self.send_json(HTTPStatus.UNAUTHORIZED, {"ok": False, "error": "Admin authentication required"})
+                return
+            s_row = res[1][0]
+            o_rows = res[2]
+            u_rows = res[3]
+            st_row = res[4][0]
+            ucnt_row = res[5][0]
+            stats = {
+                "totalVerifiedInr": int(st_row["total_inr"]),
+                "totalBotsOrdered": int(st_row["total_bots"]),
+                "pendingUtRs": int(st_row["pending_utrs"]),
+                "pendingBotOrders": int(st_row["pending_bots"]),
+                "totalUsers": int(ucnt_row["cnt"]),
+            }
             self.send_json(
                 HTTPStatus.OK,
                 {
@@ -1128,10 +1266,19 @@ class DashboardHandler(BaseHTTPRequestHandler):
 
         if path in ("/api/admin/login", "/api/auth/admin-login"):
             pin = str(body.get("pin", ""))
+            tok = self.get_user_token()
+            if not tok:
+                self.send_json(HTTPStatus.FORBIDDEN, {"ok": False, "error": "Admin Panel is restricted to the authorized Admin email only."})
+                return
             with DB_LOCK:
-                cur = CONN.cursor()
-                s_row = cur.execute("SELECT * FROM settings WHERE id = 1").fetchone()
-                u_row = self.get_authenticated_user(cur)
+                res = batch_query(
+                    [
+                        ("SELECT * FROM settings WHERE id = 1", ()),
+                        ("SELECT u.* FROM user_sessions s JOIN users u ON u.email = s.email WHERE s.token = ?", (tok,)),
+                    ]
+                )
+                s_row = res[0][0]
+                u_row = res[1][0] if res[1] else None
                 adm_emails = {normalize_email(s_row["admin_email"]), DEFAULT_ADMIN_EMAIL}
                 if u_row is None or not (bool(u_row["is_admin"]) or normalize_email(u_row["email"]) in adm_emails):
                     self.send_json(HTTPStatus.FORBIDDEN, {"ok": False, "error": "Admin Panel is restricted to the authorized Admin email only."})
@@ -1140,10 +1287,15 @@ class DashboardHandler(BaseHTTPRequestHandler):
                     self.send_json(HTTPStatus.UNAUTHORIZED, {"ok": False, "error": "Incorrect Admin Password"})
                     return
                 adm_token = secrets.token_urlsafe(32)
-                cur.execute("INSERT INTO admin_sessions (token, created_at) VALUES (?, ?)", (adm_token, utc_now_iso()))
-                cur.execute("UPDATE users SET is_verified = 1, has_website_access = 1, is_admin = 1 WHERE email = ?", (u_row["email"],))
+                w_res = batch_query(
+                    [
+                        ("INSERT INTO admin_sessions (token, created_at) VALUES (?, ?)", (adm_token, utc_now_iso())),
+                        ("UPDATE users SET is_verified = 1, has_website_access = 1, is_admin = 1 WHERE email = ?", (u_row["email"],)),
+                        ("SELECT * FROM users WHERE email = ?", (u_row["email"],)),
+                    ]
+                )
                 CONN.commit()
-                u_row = cur.execute("SELECT * FROM users WHERE email = ?", (u_row["email"],)).fetchone()
+                u_row = w_res[2][0]
             self.send_json(HTTPStatus.OK, {"ok": True, "token": adm_token, "user": serialize_user(u_row)})
             return
 
@@ -1157,24 +1309,29 @@ class DashboardHandler(BaseHTTPRequestHandler):
             self.send_json(HTTPStatus.OK, {"ok": True})
             return
 
-        if not self.is_admin_authenticated():
+        adm_tok = self.get_admin_bearer_token()
+        if not adm_tok:
             self.send_json(HTTPStatus.UNAUTHORIZED, {"ok": False, "error": "Admin authentication required"})
             return
 
         if path == "/api/admin/orders/verify":
-            self._handle_admin_verify(body, approved=True)
+            self._handle_admin_verify(body, approved=True, adm_tok=adm_tok)
             return
 
         if path == "/api/admin/orders/reject":
-            self._handle_admin_verify(body, approved=False)
+            self._handle_admin_verify(body, approved=False, adm_tok=adm_tok)
             return
 
         if path == "/api/admin/users/manage":
-            self._handle_admin_manage_user(body)
+            self._handle_admin_manage_user(body, adm_tok=adm_tok)
             return
 
         if path == "/api/admin/settings":
-            self._handle_admin_settings(body)
+            self._handle_admin_settings(body, adm_tok=adm_tok)
+            return
+
+        if not self.is_admin_authenticated():
+            self.send_json(HTTPStatus.UNAUTHORIZED, {"ok": False, "error": "Admin authentication required"})
             return
 
         if path == "/api/admin/telegram/detect":
@@ -1376,55 +1533,84 @@ class DashboardHandler(BaseHTTPRequestHandler):
 
         clean_name = normalize_username(raw_username)
         uname_key = normalize_username_key(clean_name)
+        pw_hash = hash_password(password)
 
         with DB_LOCK:
-            cur = CONN.cursor()
-            s_row = cur.execute("SELECT * FROM settings WHERE id = 1").fetchone()
-            existing = cur.execute("SELECT * FROM users WHERE email = ?", (email,)).fetchone()
+            res = batch_query(
+                [
+                    ("SELECT * FROM settings WHERE id = 1", ()),
+                    ("SELECT * FROM users WHERE email = ?", (email,)),
+                    ("SELECT email FROM users WHERE username_lower = ? AND email != ? LIMIT 1", (uname_key, email)),
+                    ("SELECT * FROM otp_codes WHERE email = ?", (email,)),
+                ]
+            )
+            s_row = res[0][0]
+            existing = res[1][0] if res[1] else None
             if existing is not None and existing["password_hash"]:
                 self.send_json(HTTPStatus.CONFLICT, {"ok": False, "code": "ACCOUNT_EXISTS", "error": "An account already exists with this email. Please Sign In."})
                 return
-            taken = cur.execute("SELECT email FROM users WHERE username_lower = ? AND email != ?", (uname_key, email)).fetchone()
-            if taken is not None:
+            if res[2]:
                 self.send_json(HTTPStatus.CONFLICT, {"ok": False, "error": "This username is already taken. Please choose another."})
                 return
-
-            ok_otp, err_status, err_msg = self._consume_otp_locked(cur, email, code)
-            if not ok_otp:
-                self.send_json(err_status, {"ok": False, "error": err_msg})
+            otp_row = res[3][0] if res[3] else None
+            if otp_row is None:
+                self.send_json(HTTPStatus.UNAUTHORIZED, {"ok": False, "error": "Please request a verification OTP first — no active OTP found."})
+                return
+            if int(time.time()) > int(otp_row["expires_at"]):
+                CONN.execute("DELETE FROM otp_codes WHERE email = ?", (email,))
+                CONN.commit()
+                self.send_json(HTTPStatus.UNAUTHORIZED, {"ok": False, "error": "OTP has expired. Please request a new OTP."})
+                return
+            if int(otp_row["attempts"]) >= 5:
+                self.send_json(HTTPStatus.TOO_MANY_REQUESTS, {"ok": False, "error": "Too many invalid attempts. Please request a new OTP."})
+                return
+            if not hmac.compare_digest(code, str(otp_row["code"])):
+                CONN.execute("UPDATE otp_codes SET attempts = attempts + 1 WHERE email = ?", (email,))
+                CONN.commit()
+                self.send_json(HTTPStatus.UNAUTHORIZED, {"ok": False, "error": "Invalid 6-digit OTP. Please check and try again."})
                 return
 
-            pw_hash = hash_password(password)
             now = utc_now_iso()
             is_adm = 1 if email in {normalize_email(s_row["admin_email"]), DEFAULT_ADMIN_EMAIL} else 0
+            tok = secrets.token_urlsafe(32)
+            write_stmts: list[tuple[str, tuple]] = [("DELETE FROM otp_codes WHERE email = ?", (email,))]
             if existing is None:
-                cur.execute(
-                    """
-                    INSERT INTO users (email, username, username_lower, password_hash, credits, has_website_access, is_verified, is_admin, created_at, updated_at)
-                    VALUES (?, ?, ?, ?, 0, ?, ?, ?, ?, ?)
-                    """,
-                    (email, clean_name, uname_key, pw_hash, is_adm, is_adm, is_adm, now, now),
+                write_stmts.append(
+                    (
+                        """
+                        INSERT INTO users (email, username, username_lower, password_hash, credits, has_website_access, is_verified, is_admin, created_at, updated_at)
+                        VALUES (?, ?, ?, ?, 0, ?, ?, ?, ?, ?)
+                        """,
+                        (email, clean_name, uname_key, pw_hash, is_adm, is_adm, is_adm, now, now),
+                    )
                 )
             else:
-                cur.execute(
-                    "UPDATE users SET username = ?, username_lower = ?, password_hash = ?, has_website_access = ?, is_verified = ?, is_admin = ?, updated_at = ? WHERE email = ?",
+                write_stmts.append(
                     (
-                        clean_name,
-                        uname_key,
-                        pw_hash,
-                        is_adm or int(existing["has_website_access"]),
-                        is_adm or int(existing["is_verified"]),
-                        is_adm or int(existing["is_admin"]),
-                        now,
-                        email,
-                    ),
+                        "UPDATE users SET username = ?, username_lower = ?, password_hash = ?, has_website_access = ?, is_verified = ?, is_admin = ?, updated_at = ? WHERE email = ?",
+                        (
+                            clean_name,
+                            uname_key,
+                            pw_hash,
+                            is_adm or int(existing["has_website_access"]),
+                            is_adm or int(existing["is_verified"]),
+                            is_adm or int(existing["is_admin"]),
+                            now,
+                            email,
+                        ),
+                    )
                 )
-
-            tok = secrets.token_urlsafe(32)
-            cur.execute("INSERT INTO user_sessions (token, email, created_at) VALUES (?, ?, ?)", (tok, email, now))
+            write_stmts.extend(
+                [
+                    ("INSERT INTO user_sessions (token, email, created_at) VALUES (?, ?, ?)", (tok, email, now)),
+                    ("SELECT * FROM users WHERE email = ?", (email,)),
+                    ("SELECT COUNT(*) AS cnt FROM users", ()),
+                ]
+            )
+            w_res = batch_query(write_stmts)
             CONN.commit()
-            u_row = cur.execute("SELECT * FROM users WHERE email = ?", (email,)).fetchone()
-            total_users = int(cur.execute("SELECT COUNT(*) AS cnt FROM users").fetchone()["cnt"])
+            u_row = w_res[-2][0]
+            total_users = int(w_res[-1][0]["cnt"])
 
         send_telegram_event_async(
             s_row,
@@ -1439,36 +1625,54 @@ class DashboardHandler(BaseHTTPRequestHandler):
             self.send_json(HTTPStatus.BAD_REQUEST, {"ok": False, "error": "Please enter both username/email and password."})
             return
 
-        with DB_LOCK:
-            cur = CONN.cursor()
-            u_row = find_user_by_identifier(cur, identifier)
-            if u_row is None:
-                self.send_json(HTTPStatus.UNAUTHORIZED, {"ok": False, "error": "Account not found. Check your username/email or Sign Up first."})
-                return
-            if not u_row["password_hash"]:
-                self.send_json(
-                    HTTPStatus.FORBIDDEN,
-                    {
-                        "ok": False,
-                        "code": "PASSWORD_NOT_SET",
-                        "email": u_row["email"],
-                        "error": "No password is set for this account yet. Use 'Forgot / Set Password' to set your password via OTP.",
-                    },
-                )
-                return
-            if not verify_password(password, u_row["password_hash"]):
-                self.send_json(HTTPStatus.UNAUTHORIZED, {"ok": False, "error": "Incorrect password. Please try again or use Forgot Password."})
-                return
+        if "@" in identifier:
+            user_sql = ("SELECT * FROM users WHERE email = ?", (normalize_email(identifier),))
+        else:
+            key = normalize_username_key(identifier)
+            user_sql = ("SELECT * FROM users WHERE username_lower = ? OR LOWER(username) = ? LIMIT 1", (key, key))
 
-            s_row = cur.execute("SELECT admin_email FROM settings WHERE id = 1").fetchone()
-            adm_emails = {normalize_email(s_row["admin_email"]), DEFAULT_ADMIN_EMAIL}
-            expected_adm = 1 if normalize_email(u_row["email"]) in adm_emails else 0
+        with DB_LOCK:
+            res = batch_query(
+                [
+                    user_sql,
+                    ("SELECT admin_email FROM settings WHERE id = 1", ()),
+                ]
+            )
+        u_row = res[0][0] if res[0] else None
+        s_row = res[1][0]
+
+        if u_row is None:
+            self.send_json(HTTPStatus.UNAUTHORIZED, {"ok": False, "error": "Account not found. Check your username/email or Sign Up first."})
+            return
+        if not u_row["password_hash"]:
+            self.send_json(
+                HTTPStatus.FORBIDDEN,
+                {
+                    "ok": False,
+                    "code": "PASSWORD_NOT_SET",
+                    "email": u_row["email"],
+                    "error": "No password is set for this account yet. Use 'Forgot / Set Password' to set your password via OTP.",
+                },
+            )
+            return
+        if not verify_password(password, u_row["password_hash"]):
+            self.send_json(HTTPStatus.UNAUTHORIZED, {"ok": False, "error": "Incorrect password. Please try again or use Forgot Password."})
+            return
+
+        adm_emails = {normalize_email(s_row["admin_email"]), DEFAULT_ADMIN_EMAIL}
+        expected_adm = 1 if normalize_email(u_row["email"]) in adm_emails else 0
+        tok = secrets.token_urlsafe(32)
+        with DB_LOCK:
+            w_stmts: list[tuple[str, tuple]] = []
             if int(u_row["is_admin"]) != expected_adm:
-                cur.execute("UPDATE users SET is_admin = ? WHERE email = ?", (expected_adm, u_row["email"]))
-            tok = secrets.token_urlsafe(32)
-            cur.execute("INSERT INTO user_sessions (token, email, created_at) VALUES (?, ?, ?)", (tok, u_row["email"], utc_now_iso()))
+                w_stmts.append(("UPDATE users SET is_admin = ? WHERE email = ?", (expected_adm, u_row["email"])))
+            w_stmts.append(("INSERT INTO user_sessions (token, email, created_at) VALUES (?, ?, ?)", (tok, u_row["email"], utc_now_iso())))
+            if int(u_row["is_admin"]) != expected_adm:
+                w_stmts.append(("SELECT * FROM users WHERE email = ?", (u_row["email"],)))
+            w_res = batch_query(w_stmts)
             CONN.commit()
-            u_row = cur.execute("SELECT * FROM users WHERE email = ?", (u_row["email"],)).fetchone()
+            if int(u_row["is_admin"]) != expected_adm:
+                u_row = w_res[-1][0]
 
         self.send_json(HTTPStatus.OK, {"ok": True, "token": tok, "user": serialize_user(u_row)})
 
@@ -1556,20 +1760,32 @@ class DashboardHandler(BaseHTTPRequestHandler):
             self.send_json(HTTPStatus.BAD_REQUEST, {"ok": False, "error": "Order title required"})
             return
 
+        tok = self.get_user_token()
+        if not tok:
+            self.send_json(HTTPStatus.UNAUTHORIZED, {"ok": False, "error": "Please sign in to your account first."})
+            return
+
         with DB_LOCK:
-            cur = CONN.cursor()
-            u_row = self.get_authenticated_user(cur)
+            pre = batch_query(
+                [
+                    ("SELECT u.* FROM user_sessions s JOIN users u ON u.email = s.email WHERE s.token = ?", (tok,)),
+                    ("SELECT * FROM settings WHERE id = 1", ()),
+                    (
+                        "SELECT o.id, o.title, o.utr FROM orders o JOIN user_sessions s ON s.email = o.user_email WHERE s.token = ? AND o.target_id = '' AND o.status = 'pending' LIMIT 1",
+                        (tok,),
+                    ),
+                    ("SELECT id FROM orders WHERE utr = ? AND status IN ('pending', 'verified') LIMIT 1", (utr,)),
+                ]
+            )
+            u_row = pre[0][0] if pre[0] else None
             if u_row is None:
                 self.send_json(HTTPStatus.UNAUTHORIZED, {"ok": False, "error": "Please sign in to your account first."})
                 return
-            s_row = cur.execute("SELECT * FROM settings WHERE id = 1").fetchone()
+            s_row = pre[1][0]
             server_vip = bool(s_row["vip_mode"])
 
             if not server_vip:
-                pending_utr = cur.execute(
-                    "SELECT id, title, utr FROM orders WHERE user_email = ? AND target_id = '' AND status = 'pending' LIMIT 1",
-                    (u_row["email"],),
-                ).fetchone()
+                pending_utr = pre[2][0] if pre[2] else None
                 if pending_utr is not None:
                     self.send_json(
                         HTTPStatus.CONFLICT,
@@ -1583,8 +1799,7 @@ class DashboardHandler(BaseHTTPRequestHandler):
                 if not is_valid_utr(utr):
                     self.send_json(HTTPStatus.BAD_REQUEST, {"ok": False, "reason": "Please enter a valid 12-digit numeric UPI UTR number."})
                     return
-                dup = cur.execute("SELECT id FROM orders WHERE utr = ? AND status IN ('pending', 'verified')", (utr,)).fetchone()
-                if dup is not None:
+                if pre[3]:
                     self.send_json(HTTPStatus.CONFLICT, {"ok": False, "reason": "This UTR has already been submitted. Please check your latest transaction UTR."})
                     return
 
@@ -1595,44 +1810,51 @@ class DashboardHandler(BaseHTTPRequestHandler):
             final_amount_display = "FREE" if server_vip else amount_display
             credited = 1 if (server_vip and bot_credits > 0) else 0
 
-            cur.execute(
-                """
-                INSERT INTO orders (
-                    id, client_id, user_email, title, target_id, server_label, bots_count, qty,
-                    utr, amount_display, amount_inr, credit_cost, status, is_access_pass,
-                    bot_credits, credited, created_at, verified_at
-                ) VALUES (?, ?, ?, ?, '', ?, 0, ?, ?, ?, ?, 0, ?, ?, ?, ?, ?, ?)
-                """,
+            write_stmts: list[tuple[str, tuple]] = [
                 (
-                    order_id,
-                    u_row["email"],
-                    u_row["email"],
-                    title,
-                    server_label,
-                    qty,
-                    final_utr,
-                    final_amount_display,
-                    0 if server_vip else amount_inr,
-                    status,
-                    1 if is_access_pass else 0,
-                    bot_credits,
-                    credited,
-                    now,
-                    now if server_vip else "",
-                ),
-            )
-            if credited:
-                cur.execute(
-                    "UPDATE users SET credits = credits + ?, updated_at = ? WHERE email = ?",
-                    (bot_credits, now, u_row["email"]),
+                    """
+                    INSERT INTO orders (
+                        id, client_id, user_email, title, target_id, server_label, bots_count, qty,
+                        utr, amount_display, amount_inr, credit_cost, status, is_access_pass,
+                        bot_credits, credited, created_at, verified_at
+                    ) VALUES (?, ?, ?, ?, '', ?, 0, ?, ?, ?, ?, 0, ?, ?, ?, ?, ?, ?)
+                    """,
+                    (
+                        order_id,
+                        u_row["email"],
+                        u_row["email"],
+                        title,
+                        server_label,
+                        qty,
+                        final_utr,
+                        final_amount_display,
+                        0 if server_vip else amount_inr,
+                        status,
+                        1 if is_access_pass else 0,
+                        bot_credits,
+                        credited,
+                        now,
+                        now if server_vip else "",
+                    ),
                 )
+            ]
+            if credited:
+                write_stmts.append(
+                    ("UPDATE users SET credits = credits + ?, updated_at = ? WHERE email = ?", (bot_credits, now, u_row["email"]))
+                )
+            write_stmts.extend(
+                [
+                    ("SELECT * FROM orders WHERE id = ?", (order_id,)),
+                    ("SELECT * FROM users WHERE email = ?", (u_row["email"],)),
+                ]
+            )
+            w_res = batch_query(write_stmts)
             CONN.commit()
-            o_row = cur.execute("SELECT * FROM orders WHERE id = ?", (order_id,)).fetchone()
-            u_row = cur.execute("SELECT * FROM users WHERE email = ?", (u_row["email"],)).fetchone()
-            stats = compute_stats(cur)
+            o_row = w_res[-2][0]
+            u_row = w_res[-1][0]
 
         order_json = serialize_order(o_row)
-        send_admin_background_alert(order_json, s_row, stats)
+        send_admin_background_alert(order_json, s_row)
 
         self.send_json(
             HTTPStatus.OK,
@@ -1662,13 +1884,27 @@ class DashboardHandler(BaseHTTPRequestHandler):
             )
             return
 
+        tok = self.get_user_token()
+        if not tok:
+            self.send_json(HTTPStatus.UNAUTHORIZED, {"ok": False, "error": "Please sign in to your account first."})
+            return
+
         with DB_LOCK:
-            cur = CONN.cursor()
-            u_row = self.get_authenticated_user(cur)
+            pre = batch_query(
+                [
+                    ("SELECT u.* FROM user_sessions s JOIN users u ON u.email = s.email WHERE s.token = ?", (tok,)),
+                    ("SELECT * FROM settings WHERE id = 1", ()),
+                    (
+                        "SELECT o.id, o.title, o.target_id FROM orders o JOIN user_sessions s ON s.email = o.user_email WHERE s.token = ? AND o.target_id != '' AND o.status = 'pending' LIMIT 1",
+                        (tok,),
+                    ),
+                ]
+            )
+            u_row = pre[0][0] if pre[0] else None
             if u_row is None:
                 self.send_json(HTTPStatus.UNAUTHORIZED, {"ok": False, "error": "Please sign in to your account first."})
                 return
-            s_row = cur.execute("SELECT * FROM settings WHERE id = 1").fetchone()
+            s_row = pre[1][0]
             server_vip = bool(s_row["vip_mode"])
             gate_on = bool(s_row["access_gate_enabled"])
             has_access = bool(u_row["has_website_access"])
@@ -1678,10 +1914,7 @@ class DashboardHandler(BaseHTTPRequestHandler):
                 return
 
             if not server_vip:
-                pending_bot = cur.execute(
-                    "SELECT id, title, target_id FROM orders WHERE user_email = ? AND target_id != '' AND status = 'pending' LIMIT 1",
-                    (u_row["email"],),
-                ).fetchone()
+                pending_bot = pre[2][0] if pre[2] else None
                 if pending_bot is not None:
                     self.send_json(
                         HTTPStatus.CONFLICT,
@@ -1696,6 +1929,7 @@ class DashboardHandler(BaseHTTPRequestHandler):
             cost = 0 if server_vip else bots_count * int(s_row["rate_per_bot_inr"])
             now = utc_now_iso()
             if cost > 0:
+                cur = CONN.cursor()
                 cur.execute(
                     "UPDATE users SET credits = credits - ?, updated_at = ? WHERE email = ? AND credits >= ?",
                     (cost, now, u_row["email"], cost),
@@ -1718,37 +1952,42 @@ class DashboardHandler(BaseHTTPRequestHandler):
             amount_display = "FREE" if server_vip else f"{cost} Credits (₹{cost})"
             utr_ref = "VIP-FREE-PASS" if server_vip else f"CR-{cost}"
 
-            cur.execute(
-                """
-                INSERT INTO orders (
-                    id, client_id, user_email, title, target_id, server_label, bots_count, qty,
-                    utr, amount_display, amount_inr, credit_cost, status, is_access_pass,
-                    bot_credits, credited, created_at, verified_at
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, 1, ?, ?, 0, ?, ?, 0, 0, 1, ?, ?)
-                """,
-                (
-                    order_id,
-                    u_row["email"],
-                    u_row["email"],
-                    title,
-                    target_id,
-                    server_label,
-                    bots_count,
-                    utr_ref,
-                    amount_display,
-                    cost,
-                    status,
-                    now,
-                    now if server_vip else "",
-                ),
+            w_res = batch_query(
+                [
+                    (
+                        """
+                        INSERT INTO orders (
+                            id, client_id, user_email, title, target_id, server_label, bots_count, qty,
+                            utr, amount_display, amount_inr, credit_cost, status, is_access_pass,
+                            bot_credits, credited, created_at, verified_at
+                        ) VALUES (?, ?, ?, ?, ?, ?, ?, 1, ?, ?, 0, ?, ?, 0, 0, 1, ?, ?)
+                        """,
+                        (
+                            order_id,
+                            u_row["email"],
+                            u_row["email"],
+                            title,
+                            target_id,
+                            server_label,
+                            bots_count,
+                            utr_ref,
+                            amount_display,
+                            cost,
+                            status,
+                            now,
+                            now if server_vip else "",
+                        ),
+                    ),
+                    ("SELECT * FROM orders WHERE id = ?", (order_id,)),
+                    ("SELECT * FROM users WHERE email = ?", (u_row["email"],)),
+                ]
             )
             CONN.commit()
-            o_row = cur.execute("SELECT * FROM orders WHERE id = ?", (order_id,)).fetchone()
-            u_row = cur.execute("SELECT * FROM users WHERE email = ?", (u_row["email"],)).fetchone()
-            stats = compute_stats(cur)
+            o_row = w_res[1][0]
+            u_row = w_res[2][0]
 
         order_json = serialize_order(o_row)
-        send_admin_background_alert(order_json, s_row, stats)
+        send_admin_background_alert(order_json, s_row)
 
         self.send_json(
             HTTPStatus.OK,
@@ -1760,7 +1999,7 @@ class DashboardHandler(BaseHTTPRequestHandler):
             },
         )
 
-    def _handle_admin_verify(self, body: dict, approved: bool) -> None:
+    def _handle_admin_verify(self, body: dict, approved: bool, adm_tok: str = "") -> None:
         order_id = str(body.get("orderId", "")).strip()
         if not order_id:
             self.send_json(HTTPStatus.BAD_REQUEST, {"ok": False, "error": "orderId required"})
@@ -1768,9 +2007,18 @@ class DashboardHandler(BaseHTTPRequestHandler):
 
         email_job: tuple[sqlite3.Row, str, str, str, str] | None = None
         with DB_LOCK:
-            cur = CONN.cursor()
-            s_row = cur.execute("SELECT * FROM settings WHERE id = 1").fetchone()
-            ord_row = cur.execute("SELECT * FROM orders WHERE id = ?", (order_id,)).fetchone()
+            pre = batch_query(
+                [
+                    ("SELECT token FROM admin_sessions WHERE token = ?", (adm_tok,)),
+                    ("SELECT * FROM settings WHERE id = 1", ()),
+                    ("SELECT * FROM orders WHERE id = ?", (order_id,)),
+                ]
+            )
+            if not pre[0]:
+                self.send_json(HTTPStatus.UNAUTHORIZED, {"ok": False, "error": "Admin authentication required"})
+                return
+            s_row = pre[1][0]
+            ord_row = pre[2][0] if pre[2] else None
             if ord_row is None:
                 self.send_json(HTTPStatus.NOT_FOUND, {"ok": False, "error": "Order not found"})
                 return
@@ -1780,20 +2028,48 @@ class DashboardHandler(BaseHTTPRequestHandler):
             is_bot_order = bool(ord_row["target_id"])
 
             if approved:
-                cur.execute("UPDATE orders SET status = 'verified', verified_at = ? WHERE id = ?", (now, order_id))
-                if is_valid_email(user_email):
-                    u_row = ensure_user(cur, user_email, "", s_row["admin_email"])
-                    if not is_bot_order:
-                        cur.execute("UPDATE users SET is_verified = 1, updated_at = ? WHERE email = ?", (now, user_email))
-                    if ord_row["is_access_pass"]:
-                        cur.execute("UPDATE users SET has_website_access = 1, is_verified = 1, updated_at = ? WHERE email = ?", (now, user_email))
-                    if not ord_row["credited"] and int(ord_row["bot_credits"]) > 0:
-                        cur.execute(
-                            "UPDATE users SET credits = credits + ?, is_verified = 1, updated_at = ? WHERE email = ?",
-                            (int(ord_row["bot_credits"]), now, user_email),
-                        )
-                        cur.execute("UPDATE orders SET credited = 1 WHERE id = ?", (order_id,))
-                    u_after = cur.execute("SELECT * FROM users WHERE email = ?", (user_email,)).fetchone()
+                add_cr = int(ord_row["bot_credits"]) if (not ord_row["credited"] and int(ord_row["bot_credits"]) > 0) else 0
+                unlock_acc = 1 if ord_row["is_access_pass"] else 0
+                mark_verified = 1 if (not is_bot_order or unlock_acc or add_cr > 0) else 0
+                w_stmts: list[tuple[str, tuple]] = [
+                    (
+                        "UPDATE orders SET status = 'verified', verified_at = ?, credited = CASE WHEN ? > 0 THEN 1 ELSE credited END WHERE id = ?",
+                        (now, add_cr, order_id),
+                    )
+                ]
+                has_user = is_valid_email(user_email)
+                if has_user:
+                    clean_name = user_email.split("@")[0][:24] or "Guild Leader"
+                    is_adm_user = 1 if user_email in {normalize_email(s_row["admin_email"]), DEFAULT_ADMIN_EMAIL} else 0
+                    w_stmts.extend(
+                        [
+                            (
+                                """
+                                INSERT OR IGNORE INTO users (email, username, username_lower, password_hash, credits, has_website_access, is_verified, is_admin, created_at, updated_at)
+                                VALUES (?, ?, '', '', 0, ?, ?, ?, ?, ?)
+                                """,
+                                (user_email, clean_name, is_adm_user, is_adm_user, is_adm_user, now, now),
+                            ),
+                            (
+                                """
+                                UPDATE users
+                                SET credits = credits + ?,
+                                    has_website_access = CASE WHEN ? = 1 THEN 1 ELSE has_website_access END,
+                                    is_verified = CASE WHEN ? = 1 THEN 1 ELSE is_verified END,
+                                    updated_at = ?
+                                WHERE email = ?
+                                """,
+                                (add_cr, unlock_acc, mark_verified, now, user_email),
+                            ),
+                            ("SELECT * FROM users WHERE email = ?", (user_email,)),
+                        ]
+                    )
+                w_stmts.append(("SELECT * FROM orders WHERE id = ?", (order_id,)))
+                w_res = batch_query(w_stmts)
+                CONN.commit()
+                updated = w_res[-1][0]
+                if has_user:
+                    u_after = w_res[-2][0]
                     if is_bot_order:
                         subj = f"FFGLORY — Order Confirmed (#{ord_row['target_id']})"
                         txt = (
@@ -1829,22 +2105,23 @@ class DashboardHandler(BaseHTTPRequestHandler):
                         email_job = (s_row, user_email, subj, txt, htm)
             else:
                 was_pending = ord_row["status"] == "pending"
-                cur.execute("UPDATE orders SET status = 'rejected', verified_at = ? WHERE id = ?", (now, order_id))
                 refund_cr = int(ord_row["credit_cost"] or 0)
+                w_stmts = [("UPDATE orders SET status = 'rejected', verified_at = ? WHERE id = ?", (now, order_id))]
                 if was_pending and is_bot_order and refund_cr > 0 and is_valid_email(user_email):
-                    cur.execute(
-                        "UPDATE users SET credits = credits + ?, updated_at = ? WHERE email = ?",
-                        (refund_cr, now, user_email),
+                    w_stmts.append(
+                        ("UPDATE users SET credits = credits + ?, updated_at = ? WHERE email = ?", (refund_cr, now, user_email))
                     )
-            CONN.commit()
-            updated = cur.execute("SELECT * FROM orders WHERE id = ?", (order_id,)).fetchone()
+                w_stmts.append(("SELECT * FROM orders WHERE id = ?", (order_id,)))
+                w_res = batch_query(w_stmts)
+                CONN.commit()
+                updated = w_res[-1][0]
 
         if email_job is not None:
             send_email_async(*email_job)
 
         self.send_json(HTTPStatus.OK, {"ok": True, "order": serialize_order(updated)})
 
-    def _handle_admin_manage_user(self, body: dict) -> None:
+    def _handle_admin_manage_user(self, body: dict, adm_tok: str = "") -> None:
         email = normalize_email(str(body.get("email", "")))
         if not is_valid_email(email):
             self.send_json(HTTPStatus.BAD_REQUEST, {"ok": False, "error": "Please enter a valid user email."})
@@ -1856,79 +2133,125 @@ class DashboardHandler(BaseHTTPRequestHandler):
         send_verify_mail = False
 
         with DB_LOCK:
-            cur = CONN.cursor()
-            s_row = cur.execute("SELECT * FROM settings WHERE id = 1").fetchone()
-            u_row = cur.execute("SELECT * FROM users WHERE email = ?", (email,)).fetchone()
+            pre = batch_query(
+                [
+                    ("SELECT token FROM admin_sessions WHERE token = ?", (adm_tok,)),
+                    ("SELECT * FROM settings WHERE id = 1", ()),
+                    ("SELECT * FROM users WHERE email = ?", (email,)),
+                ]
+            )
+            if not pre[0]:
+                self.send_json(HTTPStatus.UNAUTHORIZED, {"ok": False, "error": "Admin authentication required"})
+                return
+            s_row = pre[1][0]
+            u_row = pre[2][0] if pre[2] else None
+            now = utc_now_iso()
             if u_row is None:
-                if body.get("createIfMissing", True):
-                    u_row = ensure_user(cur, email, "", s_row["admin_email"])
-                else:
+                if not body.get("createIfMissing", True):
                     self.send_json(HTTPStatus.NOT_FOUND, {"ok": False, "error": "Email not found in user list."})
                     return
-
-            now = utc_now_iso()
-            next_credits = max(0, int(u_row["credits"]) + delta)
-            next_verified = int(bool(set_verified)) if set_verified is not None else int(u_row["is_verified"])
-            next_access = int(bool(unlock_access)) if unlock_access is not None else int(u_row["has_website_access"])
-            if next_verified == 1 and int(u_row["is_verified"]) == 0:
-                send_verify_mail = True
-
-            cur.execute(
-                "UPDATE users SET credits = ?, is_verified = ?, has_website_access = ?, updated_at = ? WHERE email = ?",
-                (next_credits, next_verified, next_access, now, email),
-            )
+                clean_name = email.split("@")[0][:24] or "Guild Leader"
+                is_adm = 1 if email in {normalize_email(s_row["admin_email"]), DEFAULT_ADMIN_EMAIL} else 0
+                next_credits = max(0, delta)
+                next_verified = int(bool(set_verified)) if set_verified is not None else is_adm
+                next_access = int(bool(unlock_access)) if unlock_access is not None else is_adm
+                if next_verified == 1:
+                    send_verify_mail = True
+                w_res = batch_query(
+                    [
+                        (
+                            """
+                            INSERT INTO users (email, username, username_lower, password_hash, credits, has_website_access, is_verified, is_admin, created_at, updated_at)
+                            VALUES (?, ?, '', '', ?, ?, ?, ?, ?, ?)
+                            """,
+                            (email, clean_name, next_credits, next_access, next_verified, is_adm, now, now),
+                        ),
+                        ("SELECT * FROM users WHERE email = ?", (email,)),
+                    ]
+                )
+            else:
+                next_credits = max(0, int(u_row["credits"]) + delta)
+                next_verified = int(bool(set_verified)) if set_verified is not None else int(u_row["is_verified"])
+                next_access = int(bool(unlock_access)) if unlock_access is not None else int(u_row["has_website_access"])
+                if next_verified == 1 and int(u_row["is_verified"]) == 0:
+                    send_verify_mail = True
+                w_res = batch_query(
+                    [
+                        (
+                            "UPDATE users SET credits = ?, is_verified = ?, has_website_access = ?, updated_at = ? WHERE email = ?",
+                            (next_credits, next_verified, next_access, now, email),
+                        ),
+                        ("SELECT * FROM users WHERE email = ?", (email,)),
+                    ]
+                )
             CONN.commit()
-            u_after = cur.execute("SELECT * FROM users WHERE email = ?", (email,)).fetchone()
-            s_snap = dict(s_row)
+            u_after = w_res[-1][0]
+            ec = effective_email_config(s_row)
 
+        has_sender = bool(ec["gasUrl"] or ec["brevoKey"] or ec["smtpPass"])
         email_sent = None
         email_detail = ""
-        if delta > 0:
-            subj = f"FFGLORY — +{delta} Bonus Credits Added"
-            txt = (
-                f"Hello {u_after['username']},\n\n"
-                f"Admin has added +{delta} Bonus Credits to your FFGLORY account!\n"
-                f"Updated Wallet Balance: {u_after['credits']} Credits\n\n"
-                f"You can now enter your Guild ID on the dashboard to deploy bots."
-            )
-            htm = build_clean_email_html(
-                "Bonus Credits Added",
-                f"Hello <strong>{html_lib.escape(str(u_after['username']))}</strong>, <strong>+{delta} Bonus Credits</strong> have been added to your FFGLORY wallet!",
-                "Updated Wallet Balance",
-                f"{u_after['credits']} Credits",
-                "You can now visit the dashboard and enter your Guild ID to deploy Glory Bots.",
-            )
-            email_sent, email_detail = send_email_sync(s_snap, email, subj, txt, htm)  # type: ignore[arg-type]
-
-        if send_verify_mail:
-            v_subj = "FFGLORY — Account Verified"
-            v_txt = (
-                f"Hello {u_after['username']},\n\n"
-                f"Admin has verified your FFGLORY account!\n"
-                f"Wallet Balance: {u_after['credits']} Credits\n"
-                f"Website Access: {'Unlocked' if u_after['has_website_access'] else 'Ready'}"
-            )
-            v_htm = build_clean_email_html(
-                "Account Verified",
-                f"Hello <strong>{html_lib.escape(str(u_after['username']))}</strong>, Admin has verified your FFGLORY account!",
-                "Wallet Balance",
-                f"{u_after['credits']} Credits",
-                f"Website Access: {'Unlocked' if u_after['has_website_access'] else 'Ready'}.",
-            )
-            v_ok, v_info = send_email_sync(s_snap, email, v_subj, v_txt, v_htm)  # type: ignore[arg-type]
-            if email_sent is None:
-                email_sent, email_detail = v_ok, v_info
+        email_queued = False
+        if delta > 0 or send_verify_mail:
+            if has_sender:
+                email_queued = True
+                email_sent = True
+                email_detail = "Email queued"
+                if delta > 0:
+                    subj = f"FFGLORY — +{delta} Bonus Credits Added"
+                    txt = (
+                        f"Hello {u_after['username']},\n\n"
+                        f"Admin has added +{delta} Bonus Credits to your FFGLORY account!\n"
+                        f"Updated Wallet Balance: {u_after['credits']} Credits\n\n"
+                        f"You can now enter your Guild ID on the dashboard to deploy bots."
+                    )
+                    htm = build_clean_email_html(
+                        "Bonus Credits Added",
+                        f"Hello <strong>{html_lib.escape(str(u_after['username']))}</strong>, <strong>+{delta} Bonus Credits</strong> have been added to your FFGLORY wallet!",
+                        "Updated Wallet Balance",
+                        f"{u_after['credits']} Credits",
+                        "You can now visit the dashboard and enter your Guild ID to deploy Glory Bots.",
+                    )
+                    send_email_async(s_row, email, subj, txt, htm)
+                if send_verify_mail:
+                    v_subj = "FFGLORY — Account Verified"
+                    v_txt = (
+                        f"Hello {u_after['username']},\n\n"
+                        f"Admin has verified your FFGLORY account!\n"
+                        f"Wallet Balance: {u_after['credits']} Credits\n"
+                        f"Website Access: {'Unlocked' if u_after['has_website_access'] else 'Ready'}"
+                    )
+                    v_htm = build_clean_email_html(
+                        "Account Verified",
+                        f"Hello <strong>{html_lib.escape(str(u_after['username']))}</strong>, Admin has verified your FFGLORY account!",
+                        "Wallet Balance",
+                        f"{u_after['credits']} Credits",
+                        f"Website Access: {'Unlocked' if u_after['has_website_access'] else 'Ready'}.",
+                    )
+                    send_email_async(s_row, email, v_subj, v_txt, v_htm)
+            else:
+                email_sent = False
+                email_detail = "Email sender not configured"
 
         resp_payload: dict = {"ok": True, "user": serialize_user(u_after)}
         if email_sent is not None:
             resp_payload["emailSent"] = bool(email_sent)
+            resp_payload["emailQueued"] = email_queued
             resp_payload["emailDetail"] = email_detail
         self.send_json(HTTPStatus.OK, resp_payload)
 
-    def _handle_admin_settings(self, body: dict) -> None:
+    def _handle_admin_settings(self, body: dict, adm_tok: str = "") -> None:
         with DB_LOCK:
-            cur = CONN.cursor()
-            s_row = cur.execute("SELECT * FROM settings WHERE id = 1").fetchone()
+            pre = batch_query(
+                [
+                    ("SELECT token FROM admin_sessions WHERE token = ?", (adm_tok,)),
+                    ("SELECT * FROM settings WHERE id = 1", ()),
+                ]
+            )
+            if not pre[0]:
+                self.send_json(HTTPStatus.UNAUTHORIZED, {"ok": False, "error": "Admin authentication required"})
+                return
+            s_row = pre[1][0]
             rate = max(1, int(body.get("ratePerBotInr") or s_row["rate_per_bot_inr"]))
             access_fee = max(0, int(body.get("accessFeeInr") if body.get("accessFeeInr") is not None else s_row["access_fee_inr"]))
             gate_on = 1 if body.get("accessGateEnabled", bool(s_row["access_gate_enabled"])) else 0
@@ -1957,34 +2280,39 @@ class DashboardHandler(BaseHTTPRequestHandler):
             raw_smtp = body.get("gmailAppPassword")
             smtp_pass = str(raw_smtp).strip()[:64] if raw_smtp is not None and str(raw_smtp).strip() else s_row["gmail_app_password"]
 
-            cur.execute(
-                """
-                UPDATE settings
-                SET rate_per_bot_inr = ?, access_fee_inr = ?, access_gate_enabled = ?,
-                    vip_mode = ?, support_email = ?, custom_qr_data_url = ?, admin_pin = ?,
-                    ntfy_topic = ?, telegram_bot_token = ?, telegram_chat_id = ?,
-                    gmail_webhook_url = ?, brevo_api_key = ?, gmail_app_password = ?, admin_email = ?
-                WHERE id = 1
-                """,
-                (
-                    rate,
-                    access_fee,
-                    gate_on,
-                    vip_mode,
-                    support_email,
-                    custom_qr,
-                    admin_pin,
-                    ntfy_topic,
-                    tg_token,
-                    tg_chat,
-                    gas_url,
-                    brevo_key,
-                    smtp_pass,
-                    admin_email,
-                ),
+            w_res = batch_query(
+                [
+                    (
+                        """
+                        UPDATE settings
+                        SET rate_per_bot_inr = ?, access_fee_inr = ?, access_gate_enabled = ?,
+                            vip_mode = ?, support_email = ?, custom_qr_data_url = ?, admin_pin = ?,
+                            ntfy_topic = ?, telegram_bot_token = ?, telegram_chat_id = ?,
+                            gmail_webhook_url = ?, brevo_api_key = ?, gmail_app_password = ?, admin_email = ?
+                        WHERE id = 1
+                        """,
+                        (
+                            rate,
+                            access_fee,
+                            gate_on,
+                            vip_mode,
+                            support_email,
+                            custom_qr,
+                            admin_pin,
+                            ntfy_topic,
+                            tg_token,
+                            tg_chat,
+                            gas_url,
+                            brevo_key,
+                            smtp_pass,
+                            admin_email,
+                        ),
+                    ),
+                    ("SELECT * FROM settings WHERE id = 1", ()),
+                ]
             )
             CONN.commit()
-            new_s_row = cur.execute("SELECT * FROM settings WHERE id = 1").fetchone()
+            new_s_row = w_res[1][0]
 
         self.send_json(HTTPStatus.OK, {"ok": True, "settings": serialize_admin_settings(new_s_row)})
 
