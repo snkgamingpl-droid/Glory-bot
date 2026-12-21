@@ -1,8 +1,11 @@
-"""FFGLORY Render Web Server + SQLite Sync, Gmail OTP Auth & Apps Script Email Backend."""
+"""FFGLORY Web Server + SQLite Sync, Auth & Email Notification Backend."""
 
 from __future__ import annotations
 
+import gzip
+import hashlib
 import hmac
+import html as html_lib
 import json
 import os
 import re
@@ -41,6 +44,43 @@ def utc_now_iso() -> str:
 
 def normalize_email(raw: str) -> str:
     return (raw or "").strip().lower()[:120]
+
+
+def normalize_username(raw: str) -> str:
+    return re.sub(r"\s+", " ", (raw or "").strip())[:24]
+
+
+def normalize_username_key(raw: str) -> str:
+    return normalize_username(raw).lower()
+
+
+def is_valid_username(raw: str) -> bool:
+    clean = normalize_username(raw)
+    if len(clean) < 3 or len(clean) > 24 or "@" in clean:
+        return False
+    return bool(re.fullmatch(r"[A-Za-z0-9_.\- ]{3,24}", clean)) and sum(ch.isalnum() for ch in clean) >= 2
+
+
+def hash_password(password: str) -> str:
+    salt = secrets.token_bytes(16)
+    dk = hashlib.pbkdf2_hmac("sha256", password.encode("utf-8"), salt, 120_000)
+    return f"pbkdf2_sha256$120000${salt.hex()}${dk.hex()}"
+
+
+def verify_password(password: str, stored: str) -> bool:
+    try:
+        algo, iters_s, salt_hex, hash_hex = (stored or "").split("$", 3)
+        if algo != "pbkdf2_sha256":
+            return False
+        dk = hashlib.pbkdf2_hmac(
+            "sha256",
+            password.encode("utf-8"),
+            bytes.fromhex(salt_hex),
+            int(iters_s),
+        )
+        return hmac.compare_digest(dk.hex(), hash_hex)
+    except Exception:
+        return False
 
 
 def is_valid_email(email: str) -> bool:
@@ -120,6 +160,8 @@ def init_db() -> None:
             CREATE TABLE IF NOT EXISTS users (
                 email TEXT PRIMARY KEY,
                 username TEXT NOT NULL DEFAULT 'Guild Leader',
+                username_lower TEXT NOT NULL DEFAULT '',
+                password_hash TEXT NOT NULL DEFAULT '',
                 credits INTEGER NOT NULL DEFAULT 0,
                 has_website_access INTEGER NOT NULL DEFAULT 0,
                 is_verified INTEGER NOT NULL DEFAULT 0,
@@ -129,6 +171,15 @@ def init_db() -> None:
             );
             """
         )
+        _ensure_columns(
+            cur,
+            "users",
+            [
+                ("username_lower", "TEXT NOT NULL DEFAULT ''"),
+                ("password_hash", "TEXT NOT NULL DEFAULT ''"),
+            ],
+        )
+        cur.execute("CREATE INDEX IF NOT EXISTS idx_users_username_lower ON users(username_lower);")
 
         cur.execute(
             """
@@ -260,6 +311,7 @@ def serialize_user(row: sqlite3.Row) -> dict:
     return {
         "email": row["email"],
         "username": row["username"],
+        "hasPassword": bool(row["password_hash"]) if "password_hash" in row.keys() else False,
         "credits": int(row["credits"]),
         "hasWebsiteAccess": bool(row["has_website_access"]),
         "isVerified": bool(row["is_verified"]),
@@ -296,92 +348,153 @@ def ensure_user(cur: sqlite3.Cursor, email: str, username: str = "", admin_email
     row = cur.execute("SELECT * FROM users WHERE email = ?", (norm,)).fetchone()
     if row is None:
         now = utc_now_iso()
-        clean_name = (username or norm.split("@")[0] or "Guild Leader").strip()[:40]
+        clean_name = normalize_username(username) or (norm.split("@")[0][:24] or "Guild Leader")
+        uname_key = normalize_username_key(clean_name) if username and is_valid_username(clean_name) else ""
         is_adm = 1 if norm in {normalize_email(admin_email), DEFAULT_ADMIN_EMAIL} else 0
         cur.execute(
             """
-            INSERT INTO users (email, username, credits, has_website_access, is_verified, is_admin, created_at, updated_at)
-            VALUES (?, ?, 0, ?, ?, ?, ?, ?)
+            INSERT INTO users (email, username, username_lower, password_hash, credits, has_website_access, is_verified, is_admin, created_at, updated_at)
+            VALUES (?, ?, ?, '', 0, ?, ?, ?, ?, ?)
             """,
-            (norm, clean_name, is_adm, is_adm, is_adm, now, now),
+            (norm, clean_name, uname_key, is_adm, is_adm, is_adm, now, now),
         )
         row = cur.execute("SELECT * FROM users WHERE email = ?", (norm,)).fetchone()
-    elif username and username.strip() and row["username"] != username.strip()[:40]:
+    elif username and username.strip() and row["username"] != normalize_username(username):
+        clean_name = normalize_username(username)
+        uname_key = normalize_username_key(clean_name) if is_valid_username(clean_name) else row["username_lower"]
         cur.execute(
-            "UPDATE users SET username = ?, updated_at = ? WHERE email = ?",
-            (username.strip()[:40], utc_now_iso(), norm),
+            "UPDATE users SET username = ?, username_lower = ?, updated_at = ? WHERE email = ?",
+            (clean_name, uname_key, utc_now_iso(), norm),
         )
         row = cur.execute("SELECT * FROM users WHERE email = ?", (norm,)).fetchone()
     return row
 
 
+def find_user_by_identifier(cur: sqlite3.Cursor, identifier: str) -> sqlite3.Row | None:
+    raw = (identifier or "").strip()
+    if not raw:
+        return None
+    if "@" in raw:
+        return cur.execute("SELECT * FROM users WHERE email = ?", (normalize_email(raw),)).fetchone()
+    key = normalize_username_key(raw)
+    row = cur.execute("SELECT * FROM users WHERE username_lower = ?", (key,)).fetchone()
+    if row is not None:
+        return row
+    matches = cur.execute("SELECT * FROM users WHERE LOWER(username) = ?", (key,)).fetchall()
+    if len(matches) == 1:
+        return matches[0]
+    return None
+
+
+def build_clean_email_html(title: str, intro: str, highlight_label: str, highlight_value: str, footer: str) -> str:
+    return (
+        "<div style='font-family:-apple-system,BlinkMacSystemFont,Segoe UI,Roboto,sans-serif;max-width:520px;margin:0 auto;"
+        "padding:24px;background:#ffffff;color:#111827;border:1px solid #e5e7eb;border-radius:12px;'>"
+        f"<h2 style='margin:0 0 10px;font-size:18px;color:#0f172a;'>{title}</h2>"
+        f"<p style='margin:0 0 16px;font-size:14px;line-height:1.55;color:#334155;'>{intro}</p>"
+        "<div style='padding:14px 16px;background:#f8fafc;border:1px solid #cbd5e1;border-radius:10px;margin:0 0 16px;'>"
+        f"<div style='font-size:11px;text-transform:uppercase;letter-spacing:0.05em;color:#64748b;'>{highlight_label}</div>"
+        f"<div style='font-size:22px;font-weight:700;color:#0f172a;margin-top:4px;'>{highlight_value}</div>"
+        "</div>"
+        f"<p style='margin:0;font-size:12px;line-height:1.5;color:#64748b;'>{footer}</p>"
+        "</div>"
+    )
+
+
 def send_email_sync(s_row: sqlite3.Row, to_email: str, subject: str, text_body: str, html_body: str = "") -> tuple[bool, str]:
-    """Send email over HTTPS (Google Apps Script / Brevo) for Render Free Tier, or Gmail SMTP fallback."""
+    """Send email over HTTPS (Google Apps Script / Brevo) or Gmail SMTP fallback."""
     ec = effective_email_config(s_row)
     to_clean = normalize_email(to_email)
     if not is_valid_email(to_clean):
         return False, "Valid recipient Gmail required"
 
+    errors: list[str] = []
     gas_url = ec["gasUrl"]
     if gas_url.startswith("https://") or gas_url.startswith("http://127.0.0.1") or gas_url.startswith("http://localhost"):
         if gas_url.rstrip("/").endswith("/dev"):
-            return False, "Use the Web App /exec URL (Deploy -> Manage Deployments), not the /dev test URL"
-        payload = json.dumps({
-            "to": to_clean,
-            "recipient": to_clean,
-            "email": to_clean,
-            "subject": subject,
-            "text": text_body,
-            "html": html_body or text_body.replace("\n", "<br>"),
-            "body": html_body or text_body,
-            "fromName": "FFGLORY Command",
-        }).encode("utf-8")
-        req = urllib.request.Request(
-            gas_url,
-            data=payload,
-            headers={"Content-Type": "application/json"},
-            method="POST",
-        )
-        try:
-            with urllib.request.urlopen(req, timeout=12) as resp:
-                final_url = (resp.geturl() or "").lower()
-                raw = resp.read().decode("utf-8", errors="ignore")
-                if "accounts.google.com" in final_url or raw.lstrip().lower().startswith(("<!doctype", "<html")):
-                    return False, "Apps Script rejected by Google login: re-deploy with Who has access = Anyone"
-                if 200 <= resp.status < 300:
-                    try:
-                        parsed = json.loads(raw)
-                        if isinstance(parsed, dict) and parsed.get("ok") is False:
-                            return False, str(parsed.get("error") or "Apps Script returned ok=false")
-                    except Exception:
-                        pass
-                    return True, "Sent via Google Apps Script"
-        except Exception as e:
-            return False, f"Apps Script error: {e}"
+            errors.append("Apps Script: Use the Web App /exec URL (Deploy -> Manage Deployments), not /dev")
+        else:
+            payload = json.dumps({
+                "to": to_clean,
+                "recipient": to_clean,
+                "email": to_clean,
+                "subject": subject,
+                "text": text_body,
+                "html": html_body or text_body.replace("\n", "<br>"),
+                "body": html_body or text_body,
+                "fromName": "FFGLORY Command",
+            }).encode("utf-8")
+            req = urllib.request.Request(
+                gas_url,
+                data=payload,
+                headers={"Content-Type": "application/json"},
+                method="POST",
+            )
+            try:
+                with urllib.request.urlopen(req, timeout=12) as resp:
+                    final_url = (resp.geturl() or "").lower()
+                    raw = resp.read().decode("utf-8", errors="ignore")
+                    if "accounts.google.com" in final_url or raw.lstrip().lower().startswith(("<!doctype", "<html")):
+                        errors.append("Apps Script rejected by Google login: re-deploy with Who has access = Anyone")
+                    elif 200 <= resp.status < 300:
+                        try:
+                            parsed = json.loads(raw)
+                            if isinstance(parsed, dict) and parsed.get("ok") is False:
+                                errors.append(str(parsed.get("error") or "Apps Script returned ok=false"))
+                            else:
+                                return True, "Sent via Google Apps Script"
+                        except Exception:
+                            return True, "Sent via Google Apps Script"
+            except Exception as e:
+                errors.append(f"Apps Script error: {e}")
 
-    brevo_key = ec["brevoKey"]
+    brevo_key = ec["brevoKey"].strip().strip('"').strip("'")
     if brevo_key:
-        payload = json.dumps({
-            "sender": {"name": "FFGLORY Command", "email": ec["fromEmail"]},
-            "to": [{"email": to_clean}],
-            "subject": subject,
-            "textContent": text_body,
-            "htmlContent": html_body or text_body.replace("\n", "<br>"),
-        }).encode("utf-8")
-        req = urllib.request.Request(
-            "https://api.brevo.com/v3/smtp/email",
-            data=payload,
-            headers={"api-key": brevo_key, "Content-Type": "application/json"},
-            method="POST",
-        )
-        try:
-            with urllib.request.urlopen(req, timeout=10) as resp:
-                if 200 <= resp.status < 300:
-                    return True, "Sent via Brevo API"
-        except urllib.error.HTTPError as e:
-            return False, f"Brevo HTTP {e.code}"
-        except Exception as e:
-            return False, f"Brevo error: {e}"
+        if brevo_key.startswith("xsmtpsib-"):
+            errors.append(
+                "Brevo HTTP 401: You entered an SMTP key ('xsmtpsib-...'). Copy the REST API key ('xkeysib-...') from Brevo -> SMTP & API -> 'API Keys' tab and set it in Env 'BREVO_API_KEY'."
+            )
+        else:
+            payload = json.dumps({
+                "sender": {"name": "FFGLORY Command", "email": ec["fromEmail"]},
+                "to": [{"email": to_clean}],
+                "subject": subject,
+                "textContent": text_body,
+                "htmlContent": html_body or text_body.replace("\n", "<br>"),
+            }).encode("utf-8")
+            req = urllib.request.Request(
+                "https://api.brevo.com/v3/smtp/email",
+                data=payload,
+                headers={
+                    "api-key": brevo_key,
+                    "accept": "application/json",
+                    "Content-Type": "application/json",
+                },
+                method="POST",
+            )
+            try:
+                with urllib.request.urlopen(req, timeout=10) as resp:
+                    if 200 <= resp.status < 300:
+                        return True, "Sent via Brevo API"
+            except urllib.error.HTTPError as e:
+                raw_err = e.read().decode("utf-8", errors="ignore")
+                detail = ""
+                try:
+                    jerr = json.loads(raw_err)
+                    detail = str(jerr.get("message") or jerr.get("code") or "").strip()
+                except Exception:
+                    detail = raw_err[:120].strip()
+                if e.code == 401:
+                    if "ip" in detail.lower():
+                        errors.append(f"Brevo HTTP 401 ({detail}): Turn OFF Authorized IPs in Brevo -> Security -> Authorized IPs.")
+                    else:
+                        errors.append(
+                            f"Brevo HTTP 401 ({detail or 'Unauthorized'}): Generate a REST API key ('xkeysib-...') in Brevo -> SMTP & API -> 'API Keys' tab for 'BREVO_API_KEY' and disable Security -> Authorized IPs."
+                        )
+                else:
+                    errors.append(f"Brevo HTTP {e.code}" + (f": {detail}" if detail else ""))
+            except Exception as e:
+                errors.append(f"Brevo error: {e}")
 
     smtp_pass = ec["smtpPass"].replace(" ", "")
     if smtp_pass:
@@ -398,17 +511,22 @@ def send_email_sync(s_row: sqlite3.Row, to_email: str, subject: str, text_body: 
                 srv.send_message(msg)
             return True, "Sent via Gmail SMTP"
         except Exception as e:
-            return False, f"SMTP error (Render Free Tier blocks 465/587 — use Apps Script URL): {e}"
+            errors.append(f"SMTP error (cloud free tier blocks 465/587 — use Apps Script URL): {e}")
 
-    return False, "Email sender not configured (Admin Settings mein Google Apps Script URL daalein)"
+    if errors:
+        return False, " | ".join(errors)
+    return False, "Email sender not configured (set BREVO_API_KEY or GMAIL_WEBHOOK_URL in Server Env)"
 
 
 def send_email_async(s_row: sqlite3.Row, to_email: str, subject: str, text_body: str, html_body: str = "") -> None:
     snap = dict(s_row)
-    threading.Thread(
-        target=lambda: send_email_sync(snap, to_email, subject, text_body, html_body),  # type: ignore[arg-type]
-        daemon=True,
-    ).start()
+
+    def _run() -> None:
+        ok, info = send_email_sync(snap, to_email, subject, text_body, html_body)  # type: ignore[arg-type]
+        if not ok:
+            print(f"[EMAIL WARN] to={to_email} subj={subject!r}: {info}")
+
+    threading.Thread(target=_run, daemon=True).start()
 
 
 def _parse_chat_ids(raw: str) -> list[str]:
@@ -487,7 +605,7 @@ def send_admin_background_alert(order_data: dict, s_row: sqlite3.Row, stats: dic
         f"Order: {order_data.get('title')}\n"
         f"{target_line}\n"
         f"Bots Count: {bots}\n"
-        f"Paise / Amount: {order_data.get('amountDisplay')}\n"
+        f"Amount: {order_data.get('amountDisplay')}\n"
         f"Ref / UTR: {order_data.get('utr')}\n"
         f"Status: {order_data.get('status')}\n"
         f"Total Bots All Orders: {stats.get('totalBotsOrdered', 0)} | Verified Revenue: ₹{stats.get('totalVerifiedInr', 0)}"
@@ -517,22 +635,49 @@ class DashboardHandler(BaseHTTPRequestHandler):
     def log_message(self, format: str, *args) -> None:
         print(f"[{utc_now_iso()}] {self.address_string()} - {format % args}")
 
+    def _accepts_gzip(self) -> bool:
+        return "gzip" in (self.headers.get("Accept-Encoding") or "").lower()
+
     def send_json(self, status: int, payload: dict) -> None:
         body = json.dumps(payload).encode("utf-8")
+        use_gzip = len(body) >= 512 and self._accepts_gzip()
+        if use_gzip:
+            body = gzip.compress(body, compresslevel=5)
         self.send_response(status)
         self.send_header("Content-Type", "application/json; charset=utf-8")
+        if use_gzip:
+            self.send_header("Content-Encoding", "gzip")
+            self.send_header("Vary", "Accept-Encoding")
         self.send_header("Content-Length", str(len(body)))
         self.send_header("Cache-Control", "no-store")
         self.end_headers()
         self.wfile.write(body)
 
-    def send_bytes(self, status: int, content_type: str, data: bytes, cache_control: str = "no-cache") -> None:
+    def send_bytes(self, status: int, content_type: str, data: bytes, cache_control: str = "no-cache", use_etag: bool = False) -> None:
+        etag = ""
+        if use_etag and status == HTTPStatus.OK:
+            etag = f'"{hashlib.sha256(data).hexdigest()[:16]}"'
+            if self.headers.get("If-None-Match", "").strip() == etag:
+                self.send_response(HTTPStatus.NOT_MODIFIED)
+                self.send_header("ETag", etag)
+                self.send_header("Cache-Control", cache_control)
+                self.end_headers()
+                return
+
+        compressible = content_type.startswith(("text/", "application/javascript", "application/manifest+json"))
+        use_gzip = compressible and len(data) >= 512 and self._accepts_gzip()
+        out = gzip.compress(data, compresslevel=6) if use_gzip else data
         self.send_response(status)
         self.send_header("Content-Type", content_type)
-        self.send_header("Content-Length", str(len(data)))
+        if etag:
+            self.send_header("ETag", etag)
+        if use_gzip:
+            self.send_header("Content-Encoding", "gzip")
+            self.send_header("Vary", "Accept-Encoding")
+        self.send_header("Content-Length", str(len(out)))
         self.send_header("Cache-Control", cache_control)
         self.end_headers()
-        self.wfile.write(data)
+        self.wfile.write(out)
 
     def read_json(self) -> dict | None:
         try:
@@ -596,7 +741,7 @@ class DashboardHandler(BaseHTTPRequestHandler):
             if not html_file.exists():
                 self.send_json(HTTPStatus.NOT_FOUND, {"ok": False, "error": "index.html missing"})
                 return
-            self.send_bytes(HTTPStatus.OK, "text/html; charset=utf-8", html_file.read_bytes())
+            self.send_bytes(HTTPStatus.OK, "text/html; charset=utf-8", html_file.read_bytes(), cache_control="no-cache", use_etag=True)
             return
 
         if path == "/sw.js":
@@ -627,7 +772,7 @@ class DashboardHandler(BaseHTTPRequestHandler):
                 self.send_json(HTTPStatus.NOT_FOUND, {"ok": False, "error": "Asset not found"})
                 return
             ctype = "image/png" if target.suffix.lower() == ".png" else "application/octet-stream"
-            self.send_bytes(HTTPStatus.OK, ctype, target.read_bytes(), cache_control="public, max-age=3600")
+            self.send_bytes(HTTPStatus.OK, ctype, target.read_bytes(), cache_control="public, max-age=86400", use_etag=True)
             return
 
         if path == "/api/bootstrap":
@@ -697,6 +842,18 @@ class DashboardHandler(BaseHTTPRequestHandler):
             self._handle_send_otp(body)
             return
 
+        if path == "/api/auth/signup":
+            self._handle_signup(body)
+            return
+
+        if path == "/api/auth/login":
+            self._handle_login(body)
+            return
+
+        if path == "/api/auth/reset-password":
+            self._handle_reset_password(body)
+            return
+
         if path == "/api/auth/verify-otp":
             self._handle_verify_otp(body)
             return
@@ -711,19 +868,7 @@ class DashboardHandler(BaseHTTPRequestHandler):
             return
 
         if path == "/api/client/profile":
-            username = str(body.get("username", "Guild Leader")).strip()[:40] or "Guild Leader"
-            with DB_LOCK:
-                cur = CONN.cursor()
-                u_row = self.get_authenticated_user(cur)
-                if u_row is None:
-                    self.send_json(HTTPStatus.UNAUTHORIZED, {"ok": False, "error": "Login required"})
-                    return
-                cur.execute(
-                    "UPDATE users SET username = ?, updated_at = ? WHERE email = ?",
-                    (username, utc_now_iso(), u_row["email"]),
-                )
-                CONN.commit()
-            self.send_json(HTTPStatus.OK, {"ok": True, "username": username})
+            self._handle_update_profile(body)
             return
 
         if path == "/api/orders":
@@ -742,7 +887,7 @@ class DashboardHandler(BaseHTTPRequestHandler):
                 u_row = self.get_authenticated_user(cur)
                 adm_emails = {normalize_email(s_row["admin_email"]), DEFAULT_ADMIN_EMAIL}
                 if u_row is None or not (bool(u_row["is_admin"]) or normalize_email(u_row["email"]) in adm_emails):
-                    self.send_json(HTTPStatus.FORBIDDEN, {"ok": False, "error": "Admin Panel sirf authorized Admin Gmail par hi allowed hai."})
+                    self.send_json(HTTPStatus.FORBIDDEN, {"ok": False, "error": "Admin Panel is restricted to the authorized Admin email only."})
                     return
                 if not is_admin_pin_valid(pin, s_row["admin_pin"]):
                     self.send_json(HTTPStatus.UNAUTHORIZED, {"ok": False, "error": "Incorrect Admin Password"})
@@ -799,24 +944,108 @@ class DashboardHandler(BaseHTTPRequestHandler):
 
         self.send_json(HTTPStatus.NOT_FOUND, {"ok": False, "error": "Not found"})
 
-    def _handle_send_otp(self, body: dict) -> None:
-        email = normalize_email(str(body.get("email", "")))
-        if not is_valid_email(email):
-            self.send_json(HTTPStatus.BAD_REQUEST, {"ok": False, "error": "Kripya sahi Gmail address enter karein."})
-            return
+    def _handle_update_profile(self, body: dict) -> None:
+        raw_name = str(body.get("username", "")).strip()
+        new_password = str(body.get("newPassword", ""))
+        current_password = str(body.get("currentPassword", ""))
 
-        code = f"{secrets.randbelow(900000) + 100000}"
-        exp = int(time.time()) + OTP_TTL_SECONDS
+        with DB_LOCK:
+            cur = CONN.cursor()
+            u_row = self.get_authenticated_user(cur)
+            if u_row is None:
+                self.send_json(HTTPStatus.UNAUTHORIZED, {"ok": False, "error": "Login required"})
+                return
+
+            next_name = u_row["username"]
+            next_key = u_row["username_lower"]
+            if raw_name:
+                if not is_valid_username(raw_name):
+                    self.send_json(HTTPStatus.BAD_REQUEST, {"ok": False, "error": "Username must be 3–24 letters/numbers (without @)."})
+                    return
+                cand_name = normalize_username(raw_name)
+                cand_key = normalize_username_key(cand_name)
+                taken = cur.execute(
+                    "SELECT email FROM users WHERE username_lower = ? AND email != ?",
+                    (cand_key, u_row["email"]),
+                ).fetchone()
+                if taken is not None:
+                    self.send_json(HTTPStatus.CONFLICT, {"ok": False, "error": "This username is already taken. Please choose another."})
+                    return
+                next_name = cand_name
+                next_key = cand_key
+
+            next_pw_hash = u_row["password_hash"]
+            if new_password:
+                if len(new_password) < 6:
+                    self.send_json(HTTPStatus.BAD_REQUEST, {"ok": False, "error": "Password must be at least 6 characters."})
+                    return
+                if u_row["password_hash"] and not verify_password(current_password, u_row["password_hash"]):
+                    self.send_json(HTTPStatus.UNAUTHORIZED, {"ok": False, "error": "Current password is incorrect."})
+                    return
+                next_pw_hash = hash_password(new_password)
+
+            cur.execute(
+                "UPDATE users SET username = ?, username_lower = ?, password_hash = ?, updated_at = ? WHERE email = ?",
+                (next_name, next_key, next_pw_hash, utc_now_iso(), u_row["email"]),
+            )
+            CONN.commit()
+            u_after = cur.execute("SELECT * FROM users WHERE email = ?", (u_row["email"],)).fetchone()
+        self.send_json(HTTPStatus.OK, {"ok": True, "username": next_name, "user": serialize_user(u_after)})
+
+    def _handle_send_otp(self, body: dict) -> None:
+        mode = str(body.get("mode", "signup")).strip().lower()
+        raw_identifier = str(body.get("identifier") or body.get("email") or "").strip()
+        raw_username = str(body.get("username", "")).strip()
+
         with DB_LOCK:
             cur = CONN.cursor()
             s_row = cur.execute("SELECT * FROM settings WHERE id = 1").fetchone()
+            target_email = ""
+
+            if mode == "reset":
+                u_row = find_user_by_identifier(cur, raw_identifier)
+                if u_row is None:
+                    self.send_json(HTTPStatus.NOT_FOUND, {"ok": False, "error": "No account found with this username or email. Please Sign Up first."})
+                    return
+                target_email = u_row["email"]
+            else:
+                target_email = normalize_email(raw_identifier)
+                if not is_valid_email(target_email):
+                    self.send_json(HTTPStatus.BAD_REQUEST, {"ok": False, "error": "Please enter a valid email address."})
+                    return
+                existing = cur.execute("SELECT * FROM users WHERE email = ?", (target_email,)).fetchone()
+                if mode == "signup" and existing is not None and existing["password_hash"]:
+                    self.send_json(
+                        HTTPStatus.CONFLICT,
+                        {
+                            "ok": False,
+                            "code": "ACCOUNT_EXISTS",
+                            "error": "An account already exists with this email. Please Sign In with your password.",
+                        },
+                    )
+                    return
+                if raw_username:
+                    if not is_valid_username(raw_username):
+                        self.send_json(HTTPStatus.BAD_REQUEST, {"ok": False, "error": "Username must be 3–24 characters (letters/numbers/_) without @."})
+                        return
+                    uname_key = normalize_username_key(raw_username)
+                    taken = cur.execute(
+                        "SELECT email FROM users WHERE username_lower = ? AND email != ?",
+                        (uname_key, target_email),
+                    ).fetchone()
+                    if taken is not None:
+                        self.send_json(HTTPStatus.CONFLICT, {"ok": False, "error": "This username is already taken. Please choose another."})
+                        return
+
+            code = f"{secrets.randbelow(900000) + 100000}"
+            exp = int(time.time()) + OTP_TTL_SECONDS
             cur.execute(
                 """
                 INSERT INTO otp_codes (email, code, expires_at, attempts)
                 VALUES (?, ?, ?, 0)
                 ON CONFLICT(email) DO UPDATE SET code = excluded.code, expires_at = excluded.expires_at, attempts = 0
                 """,
-                (email, code, exp),
+                (target_email, code, exp),
             )
             CONN.commit()
             ec = effective_email_config(s_row)
@@ -828,26 +1057,27 @@ class DashboardHandler(BaseHTTPRequestHandler):
                 HTTPStatus.SERVICE_UNAVAILABLE,
                 {
                     "ok": False,
-                    "error": "Email OTP abhi configure nahi hai. Render Settings -> Environment Variables mein BREVO_API_KEY ya GMAIL_WEBHOOK_URL add karein.",
+                    "error": "Email OTP is not configured yet. Add BREVO_API_KEY or GMAIL_WEBHOOK_URL in Server Settings -> Environment Variables.",
                 },
             )
             return
 
         if has_sender:
-            subject = f"FFGLORY Login OTP: {code}"
+            purpose = "Password Reset" if mode == "reset" else "Account Verification"
+            subject = f"FFGLORY {purpose} Code"
             text = (
-                f"Namaste,\n\nAapka FFGLORY Login 6-Digit OTP code hai: {code}\n"
-                f"Yeh code 10 minutes tak valid hai. Kisi ke saath share na karein.\n\n"
+                f"Hello,\n\nYour FFGLORY {purpose} 6-digit code is: {code}\n"
+                f"This code is valid for 10 minutes. Do not share it with anyone.\n\n"
                 f"— Support: {ec['fromEmail']}"
             )
-            html = (
-                f"<div style='font-family:sans-serif;padding:16px;background:#0a0c12;color:#f3f4f6;border-radius:10px;'>"
-                f"<h2 style='color:#ffd166;margin:0 0 8px;'>FFGLORY Login OTP</h2>"
-                f"<p>Aapka 6-digit verification code:</p>"
-                f"<div style='font-size:28px;font-weight:700;letter-spacing:6px;color:#34d399;margin:12px 0;'>{code}</div>"
-                f"<p style='font-size:12px;color:#9ca3af;'>Yeh OTP 10 minutes tak valid hai.</p></div>"
+            html = build_clean_email_html(
+                f"FFGLORY {purpose}",
+                "Enter the 6-digit verification code below to verify your FFGLORY account:",
+                "Verification Code (valid 10 min)",
+                code,
+                f"If you did not request this, you can safely ignore this email. Support: {ec['fromEmail']}",
             )
-            ok, info = send_email_sync(s_row, email, subject, text, html)
+            ok, info = send_email_sync(s_row, target_email, subject, text, html)
             if not ok:
                 self.send_json(HTTPStatus.BAD_GATEWAY, {"ok": False, "error": f"OTP email send failed: {info}"})
                 return
@@ -856,40 +1086,201 @@ class DashboardHandler(BaseHTTPRequestHandler):
             HTTPStatus.OK,
             {
                 "ok": True,
-                "email": email,
-                "message": "6-digit OTP aapke Gmail par bhej diya gaya hai (Inbox ya Spam folder check karein).",
+                "email": target_email,
+                "message": "A 6-digit verification code has been sent to your email (check Inbox or Spam folder).",
             },
         )
 
-    def _handle_verify_otp(self, body: dict) -> None:
+    def _consume_otp_locked(self, cur: sqlite3.Cursor, email: str, code: str) -> tuple[bool, int, str]:
+        row = cur.execute("SELECT * FROM otp_codes WHERE email = ?", (email,)).fetchone()
+        if row is None:
+            return False, HTTPStatus.UNAUTHORIZED, "Please request a verification OTP first — no active OTP found."
+        if int(time.time()) > int(row["expires_at"]):
+            cur.execute("DELETE FROM otp_codes WHERE email = ?", (email,))
+            CONN.commit()
+            return False, HTTPStatus.UNAUTHORIZED, "OTP has expired. Please request a new OTP."
+        if int(row["attempts"]) >= 5:
+            return False, HTTPStatus.TOO_MANY_REQUESTS, "Too many invalid attempts. Please request a new OTP."
+        if not hmac.compare_digest(code, str(row["code"])):
+            cur.execute("UPDATE otp_codes SET attempts = attempts + 1 WHERE email = ?", (email,))
+            CONN.commit()
+            return False, HTTPStatus.UNAUTHORIZED, "Invalid 6-digit OTP. Please check and try again."
+        cur.execute("DELETE FROM otp_codes WHERE email = ?", (email,))
+        return True, HTTPStatus.OK, ""
+
+    def _handle_signup(self, body: dict) -> None:
         email = normalize_email(str(body.get("email", "")))
+        raw_username = str(body.get("username", "")).strip()
+        password = str(body.get("password", ""))
         code = str(body.get("code", "")).strip()
-        username = str(body.get("username", "")).strip()[:40]
-        if not is_valid_email(email) or not re.fullmatch(r"\d{6}", code):
-            self.send_json(HTTPStatus.BAD_REQUEST, {"ok": False, "error": "Sahi Gmail aur 6-digit OTP enter karein."})
+
+        if not is_valid_email(email):
+            self.send_json(HTTPStatus.BAD_REQUEST, {"ok": False, "error": "Please enter a valid email address."})
+            return
+        if not is_valid_username(raw_username):
+            self.send_json(HTTPStatus.BAD_REQUEST, {"ok": False, "error": "Username must be 3–24 characters (letters/numbers/_) without @."})
+            return
+        if len(password) < 6 or len(password) > 128:
+            self.send_json(HTTPStatus.BAD_REQUEST, {"ok": False, "error": "Password must be at least 6 characters."})
+            return
+        if not re.fullmatch(r"\d{6}", code):
+            self.send_json(HTTPStatus.BAD_REQUEST, {"ok": False, "error": "Please enter a valid 6-digit OTP."})
+            return
+
+        clean_name = normalize_username(raw_username)
+        uname_key = normalize_username_key(clean_name)
+
+        with DB_LOCK:
+            cur = CONN.cursor()
+            s_row = cur.execute("SELECT admin_email FROM settings WHERE id = 1").fetchone()
+            existing = cur.execute("SELECT * FROM users WHERE email = ?", (email,)).fetchone()
+            if existing is not None and existing["password_hash"]:
+                self.send_json(HTTPStatus.CONFLICT, {"ok": False, "code": "ACCOUNT_EXISTS", "error": "An account already exists with this email. Please Sign In."})
+                return
+            taken = cur.execute("SELECT email FROM users WHERE username_lower = ? AND email != ?", (uname_key, email)).fetchone()
+            if taken is not None:
+                self.send_json(HTTPStatus.CONFLICT, {"ok": False, "error": "This username is already taken. Please choose another."})
+                return
+
+            ok_otp, err_status, err_msg = self._consume_otp_locked(cur, email, code)
+            if not ok_otp:
+                self.send_json(err_status, {"ok": False, "error": err_msg})
+                return
+
+            pw_hash = hash_password(password)
+            now = utc_now_iso()
+            is_adm = 1 if email in {normalize_email(s_row["admin_email"]), DEFAULT_ADMIN_EMAIL} else 0
+            if existing is None:
+                cur.execute(
+                    """
+                    INSERT INTO users (email, username, username_lower, password_hash, credits, has_website_access, is_verified, is_admin, created_at, updated_at)
+                    VALUES (?, ?, ?, ?, 0, ?, ?, ?, ?, ?)
+                    """,
+                    (email, clean_name, uname_key, pw_hash, is_adm, is_adm, is_adm, now, now),
+                )
+            else:
+                cur.execute(
+                    "UPDATE users SET username = ?, username_lower = ?, password_hash = ?, has_website_access = ?, is_verified = ?, is_admin = ?, updated_at = ? WHERE email = ?",
+                    (
+                        clean_name,
+                        uname_key,
+                        pw_hash,
+                        is_adm or int(existing["has_website_access"]),
+                        is_adm or int(existing["is_verified"]),
+                        is_adm or int(existing["is_admin"]),
+                        now,
+                        email,
+                    ),
+                )
+
+            tok = secrets.token_urlsafe(32)
+            cur.execute("INSERT INTO user_sessions (token, email, created_at) VALUES (?, ?, ?)", (tok, email, now))
+            CONN.commit()
+            u_row = cur.execute("SELECT * FROM users WHERE email = ?", (email,)).fetchone()
+
+        self.send_json(HTTPStatus.OK, {"ok": True, "token": tok, "user": serialize_user(u_row)})
+
+    def _handle_login(self, body: dict) -> None:
+        identifier = str(body.get("identifier") or body.get("email") or body.get("username") or "").strip()
+        password = str(body.get("password", ""))
+        if not identifier or not password:
+            self.send_json(HTTPStatus.BAD_REQUEST, {"ok": False, "error": "Please enter both username/email and password."})
             return
 
         with DB_LOCK:
             cur = CONN.cursor()
-            row = cur.execute("SELECT * FROM otp_codes WHERE email = ?", (email,)).fetchone()
-            if row is None:
-                self.send_json(HTTPStatus.UNAUTHORIZED, {"ok": False, "error": "Pehle OTP bhejein, koi active OTP nahi mila."})
+            u_row = find_user_by_identifier(cur, identifier)
+            if u_row is None:
+                self.send_json(HTTPStatus.UNAUTHORIZED, {"ok": False, "error": "Account not found. Check your username/email or Sign Up first."})
                 return
-            if int(time.time()) > int(row["expires_at"]):
-                cur.execute("DELETE FROM otp_codes WHERE email = ?", (email,))
-                CONN.commit()
-                self.send_json(HTTPStatus.UNAUTHORIZED, {"ok": False, "error": "OTP expire ho gaya hai. Naya OTP bhejein."})
+            if not u_row["password_hash"]:
+                self.send_json(
+                    HTTPStatus.FORBIDDEN,
+                    {
+                        "ok": False,
+                        "code": "PASSWORD_NOT_SET",
+                        "email": u_row["email"],
+                        "error": "No password is set for this account yet. Use 'Forgot / Set Password' to set your password via OTP.",
+                    },
+                )
                 return
-            if int(row["attempts"]) >= 5:
-                self.send_json(HTTPStatus.TOO_MANY_REQUESTS, {"ok": False, "error": "Bahut galat attempts. Naya OTP request karein."})
-                return
-            if not hmac.compare_digest(code, str(row["code"])):
-                cur.execute("UPDATE otp_codes SET attempts = attempts + 1 WHERE email = ?", (email,))
-                CONN.commit()
-                self.send_json(HTTPStatus.UNAUTHORIZED, {"ok": False, "error": "Galat 6-digit OTP. Kripya dobara check karein."})
+            if not verify_password(password, u_row["password_hash"]):
+                self.send_json(HTTPStatus.UNAUTHORIZED, {"ok": False, "error": "Incorrect password. Please try again or use Forgot Password."})
                 return
 
-            cur.execute("DELETE FROM otp_codes WHERE email = ?", (email,))
+            s_row = cur.execute("SELECT admin_email FROM settings WHERE id = 1").fetchone()
+            adm_emails = {normalize_email(s_row["admin_email"]), DEFAULT_ADMIN_EMAIL}
+            expected_adm = 1 if normalize_email(u_row["email"]) in adm_emails else 0
+            if int(u_row["is_admin"]) != expected_adm:
+                cur.execute("UPDATE users SET is_admin = ? WHERE email = ?", (expected_adm, u_row["email"]))
+            tok = secrets.token_urlsafe(32)
+            cur.execute("INSERT INTO user_sessions (token, email, created_at) VALUES (?, ?, ?)", (tok, u_row["email"], utc_now_iso()))
+            CONN.commit()
+            u_row = cur.execute("SELECT * FROM users WHERE email = ?", (u_row["email"],)).fetchone()
+
+        self.send_json(HTTPStatus.OK, {"ok": True, "token": tok, "user": serialize_user(u_row)})
+
+    def _handle_reset_password(self, body: dict) -> None:
+        identifier = str(body.get("identifier") or body.get("email") or "").strip()
+        code = str(body.get("code", "")).strip()
+        new_password = str(body.get("newPassword") or body.get("password") or "")
+        raw_username = str(body.get("username", "")).strip()
+
+        if not identifier or not re.fullmatch(r"\d{6}", code):
+            self.send_json(HTTPStatus.BAD_REQUEST, {"ok": False, "error": "Please enter a valid username/email and 6-digit OTP."})
+            return
+        if len(new_password) < 6 or len(new_password) > 128:
+            self.send_json(HTTPStatus.BAD_REQUEST, {"ok": False, "error": "New password must be at least 6 characters."})
+            return
+
+        with DB_LOCK:
+            cur = CONN.cursor()
+            u_row = find_user_by_identifier(cur, identifier)
+            if u_row is None:
+                self.send_json(HTTPStatus.NOT_FOUND, {"ok": False, "error": "Account not found. Please Sign Up first."})
+                return
+
+            ok_otp, err_status, err_msg = self._consume_otp_locked(cur, u_row["email"], code)
+            if not ok_otp:
+                self.send_json(err_status, {"ok": False, "error": err_msg})
+                return
+
+            next_name = u_row["username"]
+            next_key = u_row["username_lower"]
+            if raw_username and is_valid_username(raw_username):
+                cand_name = normalize_username(raw_username)
+                cand_key = normalize_username_key(cand_name)
+                taken = cur.execute("SELECT email FROM users WHERE username_lower = ? AND email != ?", (cand_key, u_row["email"])).fetchone()
+                if taken is None:
+                    next_name = cand_name
+                    next_key = cand_key
+
+            now = utc_now_iso()
+            cur.execute(
+                "UPDATE users SET username = ?, username_lower = ?, password_hash = ?, updated_at = ? WHERE email = ?",
+                (next_name, next_key, hash_password(new_password), now, u_row["email"]),
+            )
+            tok = secrets.token_urlsafe(32)
+            cur.execute("INSERT INTO user_sessions (token, email, created_at) VALUES (?, ?, ?)", (tok, u_row["email"], now))
+            CONN.commit()
+            u_row = cur.execute("SELECT * FROM users WHERE email = ?", (u_row["email"],)).fetchone()
+
+        self.send_json(HTTPStatus.OK, {"ok": True, "token": tok, "user": serialize_user(u_row)})
+
+    def _handle_verify_otp(self, body: dict) -> None:
+        email = normalize_email(str(body.get("email", "")))
+        code = str(body.get("code", "")).strip()
+        username = str(body.get("username", "")).strip()[:24]
+        if not is_valid_email(email) or not re.fullmatch(r"\d{6}", code):
+            self.send_json(HTTPStatus.BAD_REQUEST, {"ok": False, "error": "Please enter a valid email and 6-digit OTP."})
+            return
+
+        with DB_LOCK:
+            cur = CONN.cursor()
+            ok_otp, err_status, err_msg = self._consume_otp_locked(cur, email, code)
+            if not ok_otp:
+                self.send_json(err_status, {"ok": False, "error": err_msg})
+                return
             s_row = cur.execute("SELECT admin_email FROM settings WHERE id = 1").fetchone()
             u_row = ensure_user(cur, email, username, s_row["admin_email"])
             tok = secrets.token_urlsafe(32)
@@ -917,18 +1308,32 @@ class DashboardHandler(BaseHTTPRequestHandler):
             cur = CONN.cursor()
             u_row = self.get_authenticated_user(cur)
             if u_row is None:
-                self.send_json(HTTPStatus.UNAUTHORIZED, {"ok": False, "error": "Pehle Gmail OTP se login karein."})
+                self.send_json(HTTPStatus.UNAUTHORIZED, {"ok": False, "error": "Please sign in to your account first."})
                 return
             s_row = cur.execute("SELECT * FROM settings WHERE id = 1").fetchone()
             server_vip = bool(s_row["vip_mode"])
 
             if not server_vip:
+                pending_utr = cur.execute(
+                    "SELECT id, title, utr FROM orders WHERE user_email = ? AND target_id = '' AND status = 'pending' LIMIT 1",
+                    (u_row["email"],),
+                ).fetchone()
+                if pending_utr is not None:
+                    self.send_json(
+                        HTTPStatus.CONFLICT,
+                        {
+                            "ok": False,
+                            "code": "PENDING_PAYMENT_EXISTS",
+                            "reason": f"Order already active: {pending_utr['title']} (UTR: {pending_utr['utr']}) is pending verification. Please wait for Admin verification before submitting another payment.",
+                        },
+                    )
+                    return
                 if not is_valid_utr(utr):
-                    self.send_json(HTTPStatus.BAD_REQUEST, {"ok": False, "reason": "Kripya sahi 12-digit numeric UPI UTR number enter karein."})
+                    self.send_json(HTTPStatus.BAD_REQUEST, {"ok": False, "reason": "Please enter a valid 12-digit numeric UPI UTR number."})
                     return
                 dup = cur.execute("SELECT id FROM orders WHERE utr = ? AND status IN ('pending', 'verified')", (utr,)).fetchone()
                 if dup is not None:
-                    self.send_json(HTTPStatus.CONFLICT, {"ok": False, "reason": "Yeh UTR pehle se submit ho chuka hai. Kripya apna naya transaction UTR check karein."})
+                    self.send_json(HTTPStatus.CONFLICT, {"ok": False, "reason": "This UTR has already been submitted. Please check your latest transaction UTR."})
                     return
 
             now = utc_now_iso()
@@ -984,7 +1389,7 @@ class DashboardHandler(BaseHTTPRequestHandler):
                 "verified": server_vip,
                 "order": order_json,
                 "user": serialize_user(u_row),
-                "reason": "" if server_vip else "Hamari team jaldi hi aapke guild mei bot add kr degi. Kripya apne guild ko default setting mei rakhe.",
+                "reason": "" if server_vip else "Our team will add the bots to your guild shortly. Please keep your guild in default settings.",
             },
         )
 
@@ -995,13 +1400,13 @@ class DashboardHandler(BaseHTTPRequestHandler):
         bots_count = int(body.get("botsCount") or 0)
 
         if not title or not target_id:
-            self.send_json(HTTPStatus.BAD_REQUEST, {"ok": False, "error": "Kripya apna Target Guild ID enter karein."})
+            self.send_json(HTTPStatus.BAD_REQUEST, {"ok": False, "error": "Please enter your Target Guild ID."})
             return
 
         if bots_count not in ALLOWED_BOT_COUNTS:
             self.send_json(
                 HTTPStatus.BAD_REQUEST,
-                {"ok": False, "error": "Ek baar mein sirf 4, 8, 12, 16, 20, ya max 24 Bots add kar sakte hain. Zyada ke liye dubara add karein."},
+                {"ok": False, "error": "You can only order 4, 8, 12, 16, 20, or up to 24 Bots per order. Place another order for more."},
             )
             return
 
@@ -1009,7 +1414,7 @@ class DashboardHandler(BaseHTTPRequestHandler):
             cur = CONN.cursor()
             u_row = self.get_authenticated_user(cur)
             if u_row is None:
-                self.send_json(HTTPStatus.UNAUTHORIZED, {"ok": False, "error": "Pehle Gmail OTP se login karein."})
+                self.send_json(HTTPStatus.UNAUTHORIZED, {"ok": False, "error": "Please sign in to your account first."})
                 return
             s_row = cur.execute("SELECT * FROM settings WHERE id = 1").fetchone()
             server_vip = bool(s_row["vip_mode"])
@@ -1019,6 +1424,22 @@ class DashboardHandler(BaseHTTPRequestHandler):
             if not server_vip and gate_on and not has_access:
                 self.send_json(HTTPStatus.FORBIDDEN, {"ok": False, "code": "ACCESS_REQUIRED", "error": "One-time website access unlock required first."})
                 return
+
+            if not server_vip:
+                pending_bot = cur.execute(
+                    "SELECT id, title, target_id FROM orders WHERE user_email = ? AND target_id != '' AND status = 'pending' LIMIT 1",
+                    (u_row["email"],),
+                ).fetchone()
+                if pending_bot is not None:
+                    self.send_json(
+                        HTTPStatus.CONFLICT,
+                        {
+                            "ok": False,
+                            "code": "PENDING_ORDER_EXISTS",
+                            "error": f"Order already active: {pending_bot['title']} for Guild {pending_bot['target_id']} is still pending. Only one bot order is allowed at a time — please wait for Admin confirmation.",
+                        },
+                    )
+                    return
 
             cost = 0 if server_vip else bots_count * int(s_row["rate_per_bot_inr"])
             now = utc_now_iso()
@@ -1035,7 +1456,7 @@ class DashboardHandler(BaseHTTPRequestHandler):
                             "code": "INSUFFICIENT_CREDITS",
                             "neededCredits": cost,
                             "currentCredits": int(u_row["credits"]),
-                            "error": f"Credits kam hain ({int(u_row['credits'])}/{cost} Credits). Pehle aur Credits add karein.",
+                            "error": f"Insufficient credits ({int(u_row['credits'])}/{cost} Credits). Please add more Credits first.",
                         },
                     )
                     return
@@ -1083,7 +1504,7 @@ class DashboardHandler(BaseHTTPRequestHandler):
                 "ok": True,
                 "order": order_json,
                 "user": serialize_user(u_row),
-                "message": "Hamari team jaldi hi aapke guild mei bot add kr degi. Kripya apne guild ko default setting mei rakhe.",
+                "message": "Our team will add the bots to your guild shortly. Please keep your guild in default settings.",
             },
         )
 
@@ -1122,24 +1543,38 @@ class DashboardHandler(BaseHTTPRequestHandler):
                         cur.execute("UPDATE orders SET credited = 1 WHERE id = ?", (order_id,))
                     u_after = cur.execute("SELECT * FROM users WHERE email = ?", (user_email,)).fetchone()
                     if is_bot_order:
-                        subj = f"FFGLORY — Aapka Order Confirm Ho Gaya Hai (#{ord_row['target_id']})"
+                        subj = f"FFGLORY — Order Confirmed (#{ord_row['target_id']})"
                         txt = (
-                            f"Namaste,\n\nAapka {ord_row['title']} order confirm & complete ho gaya hai!\n"
+                            f"Hello,\n\nYour {ord_row['title']} order has been confirmed and completed!\n"
                             f"Guild ID: {ord_row['target_id']}\n"
                             f"Bots Count: {ord_row['bots_count']}\n"
                             f"Remaining Wallet Credits: {u_after['credits']} Credits\n\n"
-                            f"Hamari team jaldi hi aapke guild mei bot add kr degi. Kripya apne guild ko default setting mei rakhe."
+                            f"Our team will add the bots to your guild shortly. Please keep your guild in default settings."
                         )
-                        email_job = (s_row, user_email, subj, txt, "")
+                        htm = build_clean_email_html(
+                            "Order Confirmed",
+                            f"Your <strong>{html_lib.escape(str(ord_row['title']))}</strong> order (Guild ID: <strong>{html_lib.escape(str(ord_row['target_id']))}</strong>) has been confirmed.",
+                            "Remaining Balance",
+                            f"{u_after['credits']} Credits",
+                            "Our team will add the bots to your guild shortly. Please keep your guild in default settings.",
+                        )
+                        email_job = (s_row, user_email, subj, txt, htm)
                     else:
-                        subj = "FFGLORY — Aap Verify Ho Chuke Hain ✓"
+                        subj = "FFGLORY — Account Verified"
                         txt = (
-                            f"Namaste,\n\nAapka payment ({ord_row['title']} | UTR: {ord_row['utr']}) verify ho chuka hai aur aapka account ab Verified hai!\n"
+                            f"Hello,\n\nYour payment ({ord_row['title']} | UTR: {ord_row['utr']}) has been verified and your account is now Verified!\n"
                             f"Wallet Balance: {u_after['credits']} Credits\n"
                             f"Website Access: {'Unlocked' if u_after['has_website_access'] else 'Pending'}\n\n"
-                            f"Ab aap dashboard par Guild ID daal kar bots add kar sakte hain."
+                            f"You can now enter your Guild ID on the dashboard to deploy bots."
                         )
-                        email_job = (s_row, user_email, subj, txt, "")
+                        htm = build_clean_email_html(
+                            "Payment & Account Verified",
+                            f"Your payment (<strong>{html_lib.escape(str(ord_row['title']))}</strong> | UTR: {html_lib.escape(str(ord_row['utr']))}) has been verified.",
+                            "Wallet Balance",
+                            f"{u_after['credits']} Credits",
+                            f"Website Access: {'Unlocked' if u_after['has_website_access'] else 'Pending'}. You can now deploy bots from the dashboard.",
+                        )
+                        email_job = (s_row, user_email, subj, txt, htm)
             else:
                 was_pending = ord_row["status"] == "pending"
                 cur.execute("UPDATE orders SET status = 'rejected', verified_at = ? WHERE id = ?", (now, order_id))
@@ -1160,7 +1595,7 @@ class DashboardHandler(BaseHTTPRequestHandler):
     def _handle_admin_manage_user(self, body: dict) -> None:
         email = normalize_email(str(body.get("email", "")))
         if not is_valid_email(email):
-            self.send_json(HTTPStatus.BAD_REQUEST, {"ok": False, "error": "Valid user Gmail enter karein."})
+            self.send_json(HTTPStatus.BAD_REQUEST, {"ok": False, "error": "Please enter a valid user email."})
             return
 
         delta = int(body.get("deltaCredits") or 0)
@@ -1176,7 +1611,7 @@ class DashboardHandler(BaseHTTPRequestHandler):
                 if body.get("createIfMissing", True):
                     u_row = ensure_user(cur, email, "", s_row["admin_email"])
                 else:
-                    self.send_json(HTTPStatus.NOT_FOUND, {"ok": False, "error": "Yeh Gmail user list mein nahi mila."})
+                    self.send_json(HTTPStatus.NOT_FOUND, {"ok": False, "error": "Email not found in user list."})
                     return
 
             now = utc_now_iso()
@@ -1192,16 +1627,51 @@ class DashboardHandler(BaseHTTPRequestHandler):
             )
             CONN.commit()
             u_after = cur.execute("SELECT * FROM users WHERE email = ?", (email,)).fetchone()
+            s_snap = dict(s_row)
+
+        email_sent = None
+        email_detail = ""
+        if delta > 0:
+            subj = f"FFGLORY — +{delta} Bonus Credits Added"
+            txt = (
+                f"Hello {u_after['username']},\n\n"
+                f"Admin has added +{delta} Bonus Credits to your FFGLORY account!\n"
+                f"Updated Wallet Balance: {u_after['credits']} Credits\n\n"
+                f"You can now enter your Guild ID on the dashboard to deploy bots."
+            )
+            htm = build_clean_email_html(
+                "Bonus Credits Added",
+                f"Hello <strong>{html_lib.escape(str(u_after['username']))}</strong>, <strong>+{delta} Bonus Credits</strong> have been added to your FFGLORY wallet!",
+                "Updated Wallet Balance",
+                f"{u_after['credits']} Credits",
+                "You can now visit the dashboard and enter your Guild ID to deploy Glory Bots.",
+            )
+            email_sent, email_detail = send_email_sync(s_snap, email, subj, txt, htm)  # type: ignore[arg-type]
 
         if send_verify_mail:
-            send_email_async(
-                s_row,
-                email,
-                "FFGLORY — Aap Verify Ho Chuke Hain ✓",
-                f"Namaste,\n\nAdmin ne aapka FFGLORY account verify kar diya hai!\nWallet Balance: {u_after['credits']} Credits\nWebsite Access: {'Unlocked' if u_after['has_website_access'] else 'Ready'}",
+            v_subj = "FFGLORY — Account Verified"
+            v_txt = (
+                f"Hello {u_after['username']},\n\n"
+                f"Admin has verified your FFGLORY account!\n"
+                f"Wallet Balance: {u_after['credits']} Credits\n"
+                f"Website Access: {'Unlocked' if u_after['has_website_access'] else 'Ready'}"
             )
+            v_htm = build_clean_email_html(
+                "Account Verified",
+                f"Hello <strong>{html_lib.escape(str(u_after['username']))}</strong>, Admin has verified your FFGLORY account!",
+                "Wallet Balance",
+                f"{u_after['credits']} Credits",
+                f"Website Access: {'Unlocked' if u_after['has_website_access'] else 'Ready'}.",
+            )
+            v_ok, v_info = send_email_sync(s_snap, email, v_subj, v_txt, v_htm)  # type: ignore[arg-type]
+            if email_sent is None:
+                email_sent, email_detail = v_ok, v_info
 
-        self.send_json(HTTPStatus.OK, {"ok": True, "user": serialize_user(u_after)})
+        resp_payload: dict = {"ok": True, "user": serialize_user(u_after)}
+        if email_sent is not None:
+            resp_payload["emailSent"] = bool(email_sent)
+            resp_payload["emailDetail"] = email_detail
+        self.send_json(HTTPStatus.OK, resp_payload)
 
     def _handle_admin_settings(self, body: dict) -> None:
         with DB_LOCK:
@@ -1283,7 +1753,7 @@ class DashboardHandler(BaseHTTPRequestHandler):
             s_row,  # type: ignore[arg-type]
             to_email,
             "FFGLORY Test Email — Working ✓",
-            f"Namaste,\n\nYeh FFGLORY dashboard ka test email hai (From: {s_row['support_email']}). OTP aur Order Confirmation emails ab ready hain!",
+            f"Hello,\n\nThis is a test email from the FFGLORY dashboard (From: {s_row['support_email']}). OTP and order confirmation emails are ready!",
         )
         self.send_json(HTTPStatus.OK if ok else HTTPStatus.BAD_REQUEST, {"ok": ok, "detail": info, "error": "" if ok else info})
 
@@ -1293,7 +1763,7 @@ class DashboardHandler(BaseHTTPRequestHandler):
             _, eff_token, _ = effective_alert_config(s_row)
         tg_token = (str(body.get("telegramBotToken", "")).strip() or eff_token).strip()
         if not re.fullmatch(r"\d{5,15}:[A-Za-z0-9_-]{20,64}", tg_token):
-            self.send_json(HTTPStatus.BAD_REQUEST, {"ok": False, "error": "Pehle valid Telegram Bot Token enter karein ya Render Env mein set karein."})
+            self.send_json(HTTPStatus.BAD_REQUEST, {"ok": False, "error": "Please enter a valid Telegram Bot Token or set it in Server Env."})
             return
 
         bot_username = ""
@@ -1302,7 +1772,7 @@ class DashboardHandler(BaseHTTPRequestHandler):
                 me = json.loads(r.read().decode("utf-8"))
                 bot_username = (me.get("result") or {}).get("username", "")
         except Exception as e:
-            self.send_json(HTTPStatus.BAD_REQUEST, {"ok": False, "error": f"Telegram Bot Token verify nahi hua: {e}"})
+            self.send_json(HTTPStatus.BAD_REQUEST, {"ok": False, "error": f"Failed to verify Telegram Bot Token: {e}"})
             return
 
         try:
@@ -1323,7 +1793,7 @@ class DashboardHandler(BaseHTTPRequestHandler):
                         "ok": False,
                         "botUsername": bot_username,
                         "webhookUrl": hook_url,
-                        "error": f"@{bot_username or 'Bot'} par webhook ({hook_url or 'active'}) laga hai. @userinfobot se Chat ID daalein.",
+                        "error": f"A webhook ({hook_url or 'active'}) is set on @{bot_username or 'Bot'}. Enter your Chat ID via @userinfobot.",
                     },
                 )
                 return
@@ -1343,7 +1813,7 @@ class DashboardHandler(BaseHTTPRequestHandler):
         if not found_chat:
             self.send_json(
                 HTTPStatus.NOT_FOUND,
-                {"ok": False, "botUsername": bot_username, "error": f"Pehle Telegram mein @{bot_username} khol kar /start bhejein, phir Detect dabayein."},
+                {"ok": False, "botUsername": bot_username, "error": f"Open @{bot_username} in Telegram and send /start first, then tap Detect."},
             )
             return
 
@@ -1354,7 +1824,7 @@ class DashboardHandler(BaseHTTPRequestHandler):
             else:
                 CONN.execute("UPDATE settings SET telegram_chat_id = ? WHERE id = 1", (found_chat,))
             CONN.commit()
-        ok_send, send_msg = send_telegram_text(tg_token, found_chat, "✅ FFGLORY Alerts Connected! Naye orders ab seedhe yahan aayenge.")
+        ok_send, send_msg = send_telegram_text(tg_token, found_chat, "✅ FFGLORY Alerts Connected! New orders will appear here automatically.")
         self.send_json(HTTPStatus.OK, {"ok": True, "chatId": found_chat, "botUsername": bot_username, "testSent": ok_send, "testDetail": send_msg})
 
     def _handle_admin_test_alert(self, body: dict) -> None:
@@ -1390,7 +1860,7 @@ class DashboardHandler(BaseHTTPRequestHandler):
                 results.append(f"ntfy.sh: {e}")
 
         if not results:
-            self.send_json(HTTPStatus.BAD_REQUEST, {"ok": False, "error": "Pehle Telegram Token + Chat ID ya ntfy Topic set karein."})
+            self.send_json(HTTPStatus.BAD_REQUEST, {"ok": False, "error": "Please set Telegram Token + Chat ID or an ntfy Topic first."})
             return
         status = HTTPStatus.OK if any_ok else HTTPStatus.BAD_REQUEST
         self.send_json(status, {"ok": any_ok, "detail": " | ".join(results), "error": " | ".join(results) if not any_ok else ""})

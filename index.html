@@ -4,20 +4,17 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, viewport-fit=cover" />
   <meta name="theme-color" content="#05050a" />
-  <title>FFGLORY // iOS 17 Glass Command Center</title>
+  <title>FFGLORY // Tactical Guild Command</title>
   <link rel="manifest" href="/manifest.webmanifest" />
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet" />
   <style>
     :root {
       --bg: #05050a;
-      --bg-panel: rgba(24, 27, 44, 0.56);
-      --bg-elevated: rgba(36, 40, 62, 0.68);
+      --bg-panel: rgba(19, 22, 36, 0.88);
+      --bg-elevated: rgba(28, 32, 52, 0.92);
       --bg-tile: rgba(255, 255, 255, 0.045);
       --border: rgba(255, 255, 255, 0.11);
       --border-strong: rgba(255, 255, 255, 0.2);
-      --inner-shine: inset 0 1px 0 rgba(255, 255, 255, 0.17);
+      --inner-shine: inset 0 1px 0 rgba(255, 255, 255, 0.14);
       --fg: #f5f7fa;
       --muted: #98a2b3;
       --blue: #0A84FF;
@@ -32,9 +29,9 @@
       --emerald: #30D158;
       --spring: cubic-bezier(0.34, 1.56, 0.64, 1);
       --ease-ios: cubic-bezier(0.22, 1, 0.36, 1);
-      --font-display: 'Plus Jakarta Sans', 'Inter', -apple-system, BlinkMacSystemFont, 'SF Pro Display', sans-serif;
-      --font-body: 'Inter', -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', Roboto, sans-serif;
-      --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      --font-display: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+      --font-body: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+      --font-mono: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
     }
 
     *, *::before, *::after {
@@ -54,60 +51,46 @@
       overflow-x: hidden;
     }
 
-    /* FLAGSHIP iOS 17 AURORA MESH BACKDROP */
+    /* STATIC HARDWARE-FRIENDLY AURORA BACKDROP (Zero GPU repaint lag) */
     body::before {
       content: "";
       position: fixed;
-      inset: -20%;
+      inset: 0;
       z-index: -1;
       pointer-events: none;
       background:
-        radial-gradient(45% 42% at 18% 14%, rgba(10, 132, 255, 0.24) 0%, transparent 68%),
-        radial-gradient(42% 40% at 84% 18%, rgba(191, 90, 242, 0.22) 0%, transparent 66%),
-        radial-gradient(48% 36% at 50% 85%, rgba(94, 92, 230, 0.16) 0%, transparent 70%),
-        radial-gradient(30% 25% at 75% 65%, rgba(100, 210, 255, 0.1) 0%, transparent 65%);
-      animation: iosAuroraDrift 18s ease-in-out infinite alternate;
-      will-change: transform;
-    }
-
-    @keyframes iosAuroraDrift {
-      0%   { transform: translate3d(0, 0, 0) scale(1); }
-      50%  { transform: translate3d(-2%, 1.5%, 0) scale(1.04); }
-      100% { transform: translate3d(2%, -1.5%, 0) scale(1.02); }
+        radial-gradient(60% 45% at 15% 10%, rgba(10, 132, 255, 0.22) 0%, transparent 65%),
+        radial-gradient(55% 42% at 88% 14%, rgba(191, 90, 242, 0.19) 0%, transparent 65%),
+        radial-gradient(50% 40% at 50% 90%, rgba(94, 92, 230, 0.14) 0%, transparent 68%);
     }
 
     @keyframes iosTabSlideIn {
-      from { opacity: 0; transform: translate3d(0, 16px, 0) scale(0.99); }
-      to   { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
-    }
-
-    @keyframes iosCardRise {
-      from { opacity: 0; transform: translate3d(0, 18px, 0) scale(0.975); }
-      to   { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+      from { opacity: 0; transform: translate3d(0, 10px, 0); }
+      to   { opacity: 1; transform: translate3d(0, 0, 0); }
     }
 
     @keyframes iosModalPop {
-      from { opacity: 0; transform: scale(0.92) translate3d(0, 12px, 0); }
+      from { opacity: 0; transform: scale(0.95) translate3d(0, 8px, 0); }
       to   { opacity: 1; transform: scale(1) translate3d(0, 0, 0); }
     }
 
     @keyframes iosToastIn {
-      from { opacity: 0; transform: translate3d(0, -18px, 0) scale(0.9); }
+      from { opacity: 0; transform: translate3d(0, -14px, 0) scale(0.94); }
       to   { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
     }
 
     @keyframes iosRippleExpand {
-      0%   { transform: scale(0); opacity: 0.55; }
-      100% { transform: scale(3.2); opacity: 0; }
+      0%   { transform: scale(0); opacity: 0.45; }
+      100% { transform: scale(2.8); opacity: 0; }
     }
 
     @keyframes pulse-dot {
-      0%, 100% { opacity: 1; transform: scale(1); box-shadow: 0 0 0 0 rgba(48, 209, 88, 0.5); }
-      50%      { opacity: 0.65; transform: scale(1.15); box-shadow: 0 0 0 6px rgba(48, 209, 88, 0); }
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50%      { opacity: 0.55; transform: scale(1.15); }
     }
 
     .tab-view:not(.hidden) {
-      animation: iosTabSlideIn 0.36s var(--ease-ios) both;
+      animation: iosTabSlideIn 0.24s var(--ease-ios) both;
     }
 
     button, input, select { font-family: inherit; color: inherit; }
@@ -146,14 +129,12 @@
       z-index: 2;
     }
 
-    /* FLOATING FROSTED TOP HEADER */
+    /* FLOATING TOP HEADER (Fast GPU-safe surface) */
     .topbar {
       position: sticky;
       top: 0;
       z-index: 40;
-      background: rgba(11, 13, 22, 0.68);
-      backdrop-filter: blur(26px) saturate(190%);
-      -webkit-backdrop-filter: blur(26px) saturate(190%);
+      background: rgba(11, 13, 22, 0.92);
       border-bottom: 1px solid rgba(255, 255, 255, 0.1);
     }
 
@@ -232,15 +213,13 @@
       height: 34px;
       padding: 0 13px;
       border-radius: 999px;
-      background: rgba(255, 255, 255, 0.06);
-      backdrop-filter: blur(18px) saturate(160%);
-      -webkit-backdrop-filter: blur(18px) saturate(160%);
+      background: rgba(24, 28, 44, 0.84);
       border: 1px solid var(--border);
       box-shadow: var(--inner-shine);
       font-size: 12px;
       font-weight: 600;
       white-space: nowrap;
-      transition: transform 0.24s var(--spring), background 0.2s ease, border-color 0.2s ease;
+      transition: transform 0.2s var(--spring), background-color 0.18s ease, border-color 0.18s ease;
     }
 
     .hud-chip:hover { background: rgba(255, 255, 255, 0.1); border-color: var(--border-strong); transform: translateY(-1px); }
@@ -300,11 +279,9 @@
     .command-nav-scroll {
       padding: 5px;
       border-radius: 999px;
-      background: rgba(24, 27, 44, 0.62);
-      backdrop-filter: blur(24px) saturate(180%);
-      -webkit-backdrop-filter: blur(24px) saturate(180%);
+      background: rgba(20, 23, 38, 0.9);
       border: 1px solid rgba(255, 255, 255, 0.13);
-      box-shadow: var(--inner-shine), 0 10px 26px -12px rgba(0, 0, 0, 0.8);
+      box-shadow: var(--inner-shine), 0 10px 24px -12px rgba(0, 0, 0, 0.78);
       display: flex;
       align-items: center;
       gap: 4px;
@@ -355,18 +332,12 @@
       padding: 16px 14px 56px;
     }
 
-    /* ZONE 1: iOS 17 HERO BENTO + 2x2 WIDGETS */
+    /* ZONE 1: HERO BENTO */
     .hero-grid {
       display: grid;
       grid-template-columns: 1fr;
       gap: 14px;
       margin-bottom: 18px;
-    }
-
-    @media (min-width: 900px) {
-      .hero-grid {
-        grid-template-columns: 1.42fr 1fr;
-      }
     }
 
     .tactical-hero {
@@ -375,14 +346,11 @@
       border-radius: 24px;
       padding: 22px;
       background:
-        radial-gradient(circle at 92% 14%, rgba(10, 132, 255, 0.28), transparent 52%),
-        radial-gradient(circle at 8% 88%, rgba(191, 90, 242, 0.2), transparent 55%),
+        radial-gradient(circle at 92% 14%, rgba(10, 132, 255, 0.24), transparent 52%),
+        radial-gradient(circle at 8% 88%, rgba(191, 90, 242, 0.18), transparent 55%),
         var(--bg-panel);
-      backdrop-filter: blur(28px) saturate(185%);
-      -webkit-backdrop-filter: blur(28px) saturate(185%);
-      border: 1px solid rgba(255, 255, 255, 0.16);
-      box-shadow: var(--inner-shine), 0 22px 46px -20px rgba(0, 0, 0, 0.85);
-      animation: iosCardRise 0.45s var(--ease-ios) both;
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      box-shadow: var(--inner-shine), 0 18px 36px -18px rgba(0, 0, 0, 0.82);
     }
 
     .eyebrow-row {
@@ -400,7 +368,6 @@
       letter-spacing: 0.01em;
       padding: 4px 10px;
       border-radius: 999px;
-      backdrop-filter: blur(12px);
     }
 
     .hud-tag-red {
@@ -455,26 +422,17 @@
       flex-wrap: wrap;
     }
 
-    .telemetry-bento {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 12px;
-    }
-
     .tele-card {
       border-radius: 20px;
       padding: 15px 16px;
       background: var(--bg-panel);
-      backdrop-filter: blur(24px) saturate(180%);
-      -webkit-backdrop-filter: blur(24px) saturate(180%);
       border: 1px solid var(--border);
-      box-shadow: var(--inner-shine), 0 14px 30px -16px rgba(0, 0, 0, 0.8);
+      box-shadow: var(--inner-shine), 0 12px 26px -14px rgba(0, 0, 0, 0.78);
       display: flex;
       flex-direction: column;
       justify-content: space-between;
       gap: 5px;
-      transition: transform 0.28s var(--spring), border-color 0.22s ease, background 0.22s ease;
-      animation: iosCardRise 0.48s var(--ease-ios) both;
+      transition: transform 0.24s var(--spring), border-color 0.2s ease, background-color 0.2s ease;
     }
 
     .tele-card:hover {
@@ -554,7 +512,6 @@
       border: 1px solid rgba(255, 255, 255, 0.16);
       box-shadow: var(--inner-shine);
       color: var(--fg);
-      backdrop-filter: blur(14px);
     }
 
     .btn-ghost:hover { background: rgba(255, 255, 255, 0.13); border-color: rgba(255, 255, 255, 0.28); }
@@ -632,18 +589,14 @@
       text-align: left;
       border-radius: 22px;
       padding: 18px;
-      background: linear-gradient(155deg, rgba(34, 38, 60, 0.58), rgba(16, 18, 30, 0.68));
-      backdrop-filter: blur(24px) saturate(180%);
-      -webkit-backdrop-filter: blur(24px) saturate(180%);
+      background: linear-gradient(155deg, rgba(28, 32, 52, 0.9), rgba(15, 17, 29, 0.94));
       border: 1px solid var(--border);
-      box-shadow: var(--inner-shine), 0 16px 34px -18px rgba(0, 0, 0, 0.85);
+      box-shadow: var(--inner-shine), 0 14px 28px -16px rgba(0, 0, 0, 0.82);
       display: flex;
       flex-direction: column;
       justify-content: space-between;
       gap: 14px;
-      transition: transform 0.28s var(--spring), border-color 0.22s ease, box-shadow 0.25s ease, background 0.22s ease;
-      animation: iosCardRise 0.45s var(--ease-ios) both;
-      animation-delay: calc(var(--stagger, 0) * 45ms);
+      transition: transform 0.24s var(--spring), border-color 0.2s ease, box-shadow 0.22s ease;
     }
 
     .tier-card:hover {
@@ -810,21 +763,10 @@
     .panel-box {
       border-radius: 22px;
       padding: 20px;
-      background: linear-gradient(160deg, rgba(32, 35, 56, 0.58), rgba(16, 18, 30, 0.68));
-      backdrop-filter: blur(26px) saturate(185%);
-      -webkit-backdrop-filter: blur(26px) saturate(185%);
+      background: linear-gradient(160deg, rgba(26, 29, 48, 0.9), rgba(15, 17, 28, 0.94));
       border: 1px solid var(--border);
-      box-shadow: var(--inner-shine), 0 18px 40px -20px rgba(0, 0, 0, 0.85);
-      transition: border-color 0.24s ease, box-shadow 0.24s ease;
-    }
-
-    .wallet-glass-hero {
-      margin-bottom: 20px;
-      background:
-        radial-gradient(circle at 88% 15%, rgba(255, 214, 10, 0.15), transparent 48%),
-        radial-gradient(circle at 12% 85%, rgba(10, 132, 255, 0.2), transparent 55%),
-        linear-gradient(155deg, rgba(34, 38, 62, 0.65), rgba(16, 18, 30, 0.72));
-      border-color: rgba(100, 210, 255, 0.34);
+      box-shadow: var(--inner-shine), 0 16px 34px -18px rgba(0, 0, 0, 0.82);
+      transition: border-color 0.22s ease, box-shadow 0.22s ease;
     }
 
     .field-label {
@@ -854,6 +796,15 @@
       border-color: var(--blue);
       background: rgba(12, 16, 30, 0.88);
       box-shadow: 0 0 0 4px rgba(10, 132, 255, 0.22);
+    }
+
+    .input-box:-webkit-autofill,
+    .input-box:-webkit-autofill:hover,
+    .input-box:-webkit-autofill:focus {
+      -webkit-box-shadow: 0 0 0 1000px #0d101c inset !important;
+      -webkit-text-fill-color: var(--fg) !important;
+      caret-color: var(--fg);
+      transition: background-color 5000s ease-in-out 0s;
     }
 
     select.input-box {
@@ -950,10 +901,8 @@
       padding: 28px 22px;
       border-radius: 24px;
       background: var(--bg-panel);
-      backdrop-filter: blur(26px) saturate(185%);
-      -webkit-backdrop-filter: blur(26px) saturate(185%);
       border: 1px solid rgba(100, 210, 255, 0.35);
-      box-shadow: var(--inner-shine), 0 22px 46px -20px rgba(0, 0, 0, 0.85);
+      box-shadow: var(--inner-shine), 0 20px 42px -18px rgba(0, 0, 0, 0.85);
       text-align: center;
     }
 
@@ -1061,12 +1010,12 @@
       overflow-y: auto;
       margin: auto 0;
       border-radius: 24px;
-      background: rgba(20, 23, 38, 0.94);
+      background: rgba(18, 21, 35, 0.98);
       border: 1px solid rgba(255, 255, 255, 0.2);
-      box-shadow: var(--inner-shine), 0 26px 60px rgba(0, 0, 0, 0.92);
+      box-shadow: var(--inner-shine), 0 24px 56px rgba(0, 0, 0, 0.92);
       padding: 22px;
       position: relative;
-      animation: iosModalPop 0.3s var(--spring) both;
+      animation: iosModalPop 0.24s var(--spring) both;
     }
 
     .modal-close {
@@ -1110,15 +1059,13 @@
       pointer-events: auto;
       padding: 11px 18px;
       border-radius: 999px;
-      background: rgba(18, 21, 34, 0.88);
-      backdrop-filter: blur(22px) saturate(180%);
-      -webkit-backdrop-filter: blur(22px) saturate(180%);
+      background: rgba(18, 21, 34, 0.95);
       border: 1px solid rgba(100, 210, 255, 0.5);
       color: var(--fg);
       font-size: 12.5px;
       font-weight: 600;
-      box-shadow: var(--inner-shine), 0 14px 32px rgba(0, 0, 0, 0.85);
-      animation: iosToastIn 0.34s var(--spring) both;
+      box-shadow: var(--inner-shine), 0 12px 28px rgba(0, 0, 0, 0.85);
+      animation: iosToastIn 0.26s var(--spring) both;
     }
 
     .toast.warn { border-color: rgba(255, 214, 10, 0.7); color: #ffe066; }
@@ -1140,22 +1087,156 @@
 
     .auth-shell {
       max-width: 440px;
-      margin: 34px auto 48px;
+      margin: 26px auto 44px;
       padding: 0 14px;
-      animation: iosCardRise 0.48s var(--ease-ios) both;
+      animation: iosTabSlideIn 0.26s var(--ease-ios) both;
     }
 
     .auth-glass-card {
       border-radius: 28px;
-      padding: 26px 22px;
+      padding: 24px 20px;
       background:
-        radial-gradient(circle at 85% 10%, rgba(191, 90, 242, 0.22), transparent 55%),
-        radial-gradient(circle at 15% 90%, rgba(10, 132, 255, 0.22), transparent 55%),
-        rgba(22, 25, 42, 0.68);
-      backdrop-filter: blur(30px) saturate(190%);
-      -webkit-backdrop-filter: blur(30px) saturate(190%);
-      border: 1px solid rgba(255, 255, 255, 0.18);
-      box-shadow: var(--inner-shine), 0 28px 60px -20px rgba(0, 0, 0, 0.9);
+        radial-gradient(circle at 85% 10%, rgba(191, 90, 242, 0.18), transparent 55%),
+        radial-gradient(circle at 15% 90%, rgba(10, 132, 255, 0.18), transparent 55%),
+        rgba(19, 22, 37, 0.94);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      box-shadow: var(--inner-shine), 0 24px 52px -18px rgba(0, 0, 0, 0.9);
+    }
+
+    .auth-tabs {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 4px;
+      padding: 4px;
+      border-radius: 14px;
+      background: rgba(8, 10, 18, 0.72);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      margin-bottom: 16px;
+    }
+
+    .auth-tab {
+      height: 36px;
+      border-radius: 10px;
+      font-family: var(--font-display);
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--muted);
+      transition: transform 0.2s var(--spring), background-color 0.2s ease, color 0.2s ease;
+    }
+
+    .auth-tab:active { transform: scale(0.96); }
+    .auth-tab.active {
+      color: #fff;
+      background: linear-gradient(135deg, #0A84FF 0%, #5E5CE6 100%);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28), 0 6px 14px -4px rgba(10, 132, 255, 0.55);
+    }
+
+    .pw-wrap {
+      position: relative;
+      margin-bottom: 12px;
+    }
+
+    .pw-wrap .input-box {
+      margin-bottom: 0;
+      padding-right: 62px;
+    }
+
+    .pw-toggle-btn {
+      position: absolute;
+      right: 7px;
+      top: 7px;
+      height: 30px;
+      padding: 0 10px;
+      border-radius: 8px;
+      background: rgba(255, 255, 255, 0.08);
+      color: var(--muted);
+      font-size: 11px;
+      font-weight: 600;
+    }
+
+    .pw-toggle-btn:hover { color: var(--fg); background: rgba(255, 255, 255, 0.14); }
+
+    .auth-remember-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin: -2px 0 14px;
+      font-size: 12px;
+    }
+
+    .auth-check-label {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      color: #cbd5e1;
+      cursor: pointer;
+    }
+
+    .auth-check-label input[type="checkbox"] {
+      width: 15px;
+      height: 15px;
+      accent-color: var(--blue);
+      cursor: pointer;
+    }
+
+    .text-link-btn {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--cyan);
+      padding: 2px 0;
+    }
+    .text-link-btn:hover { text-decoration: underline; }
+
+    /* BUY CREDITS POPUP PRICE LIST */
+    .credit-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      margin: 12px 0 14px;
+    }
+
+    .credit-price-row {
+      position: relative;
+      overflow: hidden;
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 12px 14px;
+      border-radius: 15px;
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      text-align: left;
+      transition: transform 0.2s var(--spring), border-color 0.18s ease, background-color 0.18s ease;
+    }
+
+    .credit-price-row:hover {
+      border-color: rgba(255, 214, 10, 0.55);
+      background: rgba(255, 159, 10, 0.12);
+      transform: translateY(-1px);
+    }
+
+    .credit-price-row:active { transform: scale(0.97); }
+
+    .credit-amount-main {
+      font-family: var(--font-display);
+      font-size: 15px;
+      font-weight: 800;
+      color: var(--fg);
+    }
+
+    .credit-price-pill {
+      padding: 6px 12px;
+      border-radius: 10px;
+      background: linear-gradient(135deg, #FFD60A 0%, #FF9F0A 100%);
+      color: #0b0d14;
+      font-family: var(--font-display);
+      font-size: 13px;
+      font-weight: 800;
+      white-space: nowrap;
     }
 
     @media (prefers-reduced-motion: reduce) {
@@ -1192,39 +1273,121 @@
     </div>
   </header>
 
-  <!-- FIRST-LOAD GMAIL OTP LOGIN GATE (Clean User & Admin OTP Login Only — Zero Admin Shortcut) -->
-  <section id="auth-gate-view" class="auth-shell">
+  <!-- SMART SIGN UP / SIGN IN GATE (OTP only on Sign Up / Password Reset; Password Login after) -->
+  <section id="auth-gate-view" class="auth-shell hidden">
     <div class="auth-glass-card">
       <div style="display:flex;align-items:center;gap:12px;margin-bottom:14px;">
         <div class="brand-emblem" style="width:44px;height:44px;border-radius:14px;font-size:17px;">FF</div>
         <div>
-          <span class="hud-tag hud-tag-cyan">Gmail OTP Login</span>
-          <h1 class="section-title" style="margin-top:4px;font-size:23px;">Sign in to <span class="text-gold-grad">FFGLORY</span></h1>
+          <span class="hud-tag hud-tag-cyan" id="auth-gate-tag">Sign Up · New Account</span>
+          <h1 class="section-title" id="auth-gate-title" style="margin-top:4px;font-size:22px;">Create your <span class="text-gold-grad">FFGLORY</span> Account</h1>
         </div>
       </div>
-      <p class="section-sub" style="margin-bottom:16px;font-size:12.5px;line-height:1.5;">Apne Gmail se login karein taaki aapke Wallet Credits, Verified status, aur Orders hamesha cloud-synced rahein.</p>
+      <p class="section-sub" id="auth-gate-sub" style="margin-bottom:14px;font-size:12.5px;line-height:1.5;">Verify once with an email OTP when creating your account — after that, sign in directly with your username and password.</p>
 
-      <form id="auth-send-form">
-        <label class="field-label" for="auth-email-input">Your Gmail Address</label>
-        <input id="auth-email-input" type="email" autocomplete="email" class="input-box font-mono" placeholder="example@gmail.com" required />
+      <div class="auth-tabs" id="auth-mode-tabs">
+        <button type="button" class="auth-tab" data-auth-mode="signin" id="auth-tab-signin">Sign In</button>
+        <button type="button" class="auth-tab active" data-auth-mode="signup" id="auth-tab-signup">Sign Up</button>
+      </div>
 
-        <label class="field-label" for="auth-name-input">Display Name (Optional)</label>
-        <input id="auth-name-input" type="text" maxlength="40" class="input-box" placeholder="Guild Leader" />
+      <!-- SIGN IN PANEL (Username or Gmail + Password — No OTP) -->
+      <div id="auth-panel-signin" class="hidden">
+        <form id="auth-signin-form" method="post" action="javascript:void(0)">
+          <label class="field-label" for="signin-identifier">Username or Email</label>
+          <input id="signin-identifier" name="username" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" class="input-box font-mono" placeholder="Enter your username or email" required />
 
-        <button type="submit" class="btn btn-crimson btn-full" id="auth-send-otp-btn">Send 6-Digit OTP to Gmail &rarr;</button>
-      </form>
+          <label class="field-label" for="signin-password">Password</label>
+          <div class="pw-wrap">
+            <input id="signin-password" name="password" type="password" autocomplete="current-password" class="input-box font-mono" placeholder="Enter your password" required />
+            <button type="button" class="pw-toggle-btn" data-toggle-pw="signin-password">Show</button>
+          </div>
 
-      <form id="auth-verify-form" class="hidden" style="margin-top:12px;">
-        <div style="padding:11px 14px;border-radius:14px;background:rgba(10,132,255,0.14);border:1px solid rgba(100,210,255,0.38);font-size:12px;margin-bottom:12px;">
-          OTP bheja gaya hai: <strong id="auth-otp-target" class="font-mono" style="color:var(--cyan);"></strong>
-        </div>
-        <label class="field-label" for="auth-otp-input">Enter 6-Digit OTP</label>
-        <input id="auth-otp-input" type="text" inputmode="numeric" maxlength="6" autocomplete="one-time-code" class="input-box font-mono" style="letter-spacing:0.25em;text-align:center;font-size:19px;" placeholder="000000" required />
-        <div style="display:flex;flex-direction:column;gap:9px;">
-          <button type="submit" class="btn btn-gold btn-full" id="auth-verify-otp-btn">Verify OTP &amp; Open Dashboard</button>
-          <button type="button" class="btn btn-ghost btn-full" id="auth-change-email-btn">Change Gmail / Resend OTP</button>
-        </div>
-      </form>
+          <div class="auth-remember-row">
+            <label class="auth-check-label">
+              <input id="signin-remember" type="checkbox" checked />
+              <span>Save login &amp; keep signed in</span>
+            </label>
+            <button type="button" class="text-link-btn" id="open-reset-btn">Forgot / Set Password?</button>
+          </div>
+
+          <button type="submit" class="btn btn-crimson btn-full" id="signin-submit-btn">Sign In to Dashboard &rarr;</button>
+        </form>
+      </div>
+
+      <!-- SIGN UP PANEL (Username + Gmail + Create Password + 1-Time OTP) -->
+      <div id="auth-panel-signup">
+        <form id="auth-signup-form" method="post" action="javascript:void(0)">
+          <label class="field-label" for="signup-username">Username</label>
+          <input id="signup-username" name="username" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" minlength="3" maxlength="24" class="input-box font-mono" placeholder="e.g. rahul_ff" required />
+
+          <label class="field-label" for="signup-email">Email Address</label>
+          <input id="signup-email" name="email" type="email" autocomplete="email" class="input-box font-mono" placeholder="example@gmail.com" required />
+
+          <label class="field-label" for="signup-password">Create Password (min 6 characters)</label>
+          <div class="pw-wrap">
+            <input id="signup-password" name="password" type="password" autocomplete="new-password" minlength="6" maxlength="128" class="input-box font-mono" placeholder="Create a new password" required />
+            <button type="button" class="pw-toggle-btn" data-toggle-pw="signup-password">Show</button>
+          </div>
+
+          <label class="field-label" for="signup-confirm">Confirm Password</label>
+          <div class="pw-wrap">
+            <input id="signup-confirm" type="password" autocomplete="new-password" minlength="6" maxlength="128" class="input-box font-mono" placeholder="Re-enter your password" required />
+            <button type="button" class="pw-toggle-btn" data-toggle-pw="signup-confirm">Show</button>
+          </div>
+
+          <button type="submit" class="btn btn-crimson btn-full" id="signup-send-otp-btn">Send Verification OTP &rarr;</button>
+        </form>
+
+        <form id="auth-signup-otp-form" class="hidden" style="margin-top:8px;">
+          <div style="padding:11px 14px;border-radius:14px;background:rgba(10,132,255,0.14);border:1px solid rgba(100,210,255,0.38);font-size:12px;margin-bottom:12px;line-height:1.45;">
+            Verification OTP sent to: <strong id="signup-otp-target" class="font-mono" style="color:var(--cyan);"></strong><br />
+            <span style="color:var(--muted);font-size:11px;">One-time OTP is only required during sign-up — next time you can sign in directly with your username and password.</span>
+          </div>
+          <label class="field-label" for="signup-otp-input">Enter 6-Digit OTP</label>
+          <input id="signup-otp-input" type="text" inputmode="numeric" maxlength="6" autocomplete="one-time-code" class="input-box font-mono" style="letter-spacing:0.25em;text-align:center;font-size:19px;" placeholder="000000" required />
+          <div style="display:flex;flex-direction:column;gap:9px;">
+            <button type="submit" class="btn btn-gold btn-full" id="signup-verify-btn">Verify OTP &amp; Create Account</button>
+            <button type="button" class="btn btn-ghost btn-full" id="signup-back-btn">&larr; Edit Details / Resend OTP</button>
+          </div>
+        </form>
+      </div>
+
+      <!-- FORGOT / SET PASSWORD PANEL -->
+      <div id="auth-panel-reset" class="hidden">
+        <form id="auth-reset-send-form">
+          <label class="field-label" for="reset-identifier">Registered Username or Email</label>
+          <input id="reset-identifier" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" class="input-box font-mono" placeholder="Enter your username or email" required />
+          <div style="display:flex;flex-direction:column;gap:9px;">
+            <button type="submit" class="btn btn-crimson btn-full" id="reset-send-otp-btn">Send Reset OTP &rarr;</button>
+            <button type="button" class="btn btn-ghost btn-full" id="reset-cancel-btn">&larr; Back to Sign In</button>
+          </div>
+        </form>
+
+        <form id="auth-reset-confirm-form" class="hidden" style="margin-top:8px;">
+          <div style="padding:11px 14px;border-radius:14px;background:rgba(10,132,255,0.14);border:1px solid rgba(100,210,255,0.38);font-size:12px;margin-bottom:12px;">
+            Reset OTP sent to: <strong id="reset-otp-target" class="font-mono" style="color:var(--cyan);"></strong>
+          </div>
+          <label class="field-label" for="reset-otp-input">Enter 6-Digit OTP</label>
+          <input id="reset-otp-input" type="text" inputmode="numeric" maxlength="6" autocomplete="one-time-code" class="input-box font-mono" style="letter-spacing:0.25em;text-align:center;font-size:19px;" placeholder="000000" required />
+
+          <label class="field-label" for="reset-new-password">New Password (min 6 characters)</label>
+          <div class="pw-wrap">
+            <input id="reset-new-password" type="password" autocomplete="new-password" minlength="6" maxlength="128" class="input-box font-mono" placeholder="Enter new password" required />
+            <button type="button" class="pw-toggle-btn" data-toggle-pw="reset-new-password">Show</button>
+          </div>
+
+          <label class="field-label" for="reset-confirm-password">Confirm New Password</label>
+          <div class="pw-wrap">
+            <input id="reset-confirm-password" type="password" autocomplete="new-password" minlength="6" maxlength="128" class="input-box font-mono" placeholder="Re-enter new password" required />
+            <button type="button" class="pw-toggle-btn" data-toggle-pw="reset-confirm-password">Show</button>
+          </div>
+
+          <div style="display:flex;flex-direction:column;gap:9px;">
+            <button type="submit" class="btn btn-gold btn-full" id="reset-confirm-btn">Save Password &amp; Sign In</button>
+            <button type="button" class="btn btn-ghost btn-full" id="reset-back-btn">&larr; Resend OTP</button>
+          </div>
+        </form>
+      </div>
 
       <div id="auth-msg-box" class="hidden" style="margin-top:12px;padding:11px 14px;border-radius:14px;background:rgba(255,159,10,0.14);border:1px solid rgba(255,214,10,0.42);color:#ffe066;font-size:12px;line-height:1.45;"></div>
     </div>
@@ -1247,7 +1410,7 @@
     <!-- DASHBOARD HOME TAB -->
     <section id="tab-home" class="tab-view">
 
-      <!-- DEDICATED STATUS BAR (Moved out of website header so zero overlap) -->
+      <!-- DEDICATED STATUS BAR -->
       <div class="status-bar-row">
         <span class="hud-chip live"><span class="pulse-dot"></span>Live Server</span>
         <button type="button" class="hud-chip" id="hud-credits-btn">
@@ -1255,83 +1418,23 @@
           <span class="tabular-nums" style="color:var(--cyan);font-weight:700;" id="hud-credits-val">0</span>
         </button>
         <button type="button" class="hud-chip" id="notify-perm-btn">🔔 Alerts: Off</button>
-        <span class="hud-chip" id="profile-verified-chip" style="color:#fbbf24;border-color:rgba(245,158,11,0.4);">Account: Pending</span>
         <span class="hud-chip hidden" id="vip-status-chip">★ VIP FREE ACCESS</span>
       </div>
 
-      <!-- ZONE 1: HERO & TELEMETRY BENTO -->
+      <!-- ZONE 1: HERO COMMAND CARD -->
       <div class="hero-grid">
         <div class="tactical-hero">
           <div class="eyebrow-row">
-            <span class="hud-tag hud-tag-red">Safe Squad Engine</span>
-            <span class="hud-tag hud-tag-gold">Max 24 Bots / Order</span>
             <span class="hud-tag hud-tag-cyan" id="hero-access-badge">₹500 Access Gate</span>
           </div>
           <h1 class="hero-h1">Free Fire <span class="text-gold-grad">Guild Glory</span> Bot Command</h1>
-          <p class="hero-p">Separate isolated bot squads up to 24 bots per add (4, 8, 12, 16, 20, or 24 bots). Add dubara 24 ya 12 bots kabhi bhi using Wallet Credits!</p>
+          <p class="hero-p">Separate isolated bot squads up to 24 bots per order (4, 8, 12, 16, 20, or 24 bots). Reorder anytime using Wallet Credits.</p>
           <div class="hero-cta-row">
             <button type="button" class="btn btn-gold" id="jump-credits-btn">Buy Credits</button>
             <button type="button" class="btn btn-crimson" id="jump-tiers-btn">Select Bot Tier</button>
             <button type="button" class="btn btn-ghost" id="jump-deploy-btn">Deploy to Guild</button>
           </div>
         </div>
-
-        <div class="telemetry-bento">
-          <div class="tele-card">
-            <span class="tele-label">Credit Rate</span>
-            <span class="tele-val text-gold-grad tabular-nums">1 Cr = ₹1</span>
-            <span class="tele-sub">60 Credits / 4 Bots (₹60)</span>
-          </div>
-          <div class="tele-card">
-            <span class="tele-label">Engine Uptime</span>
-            <span class="tele-val" style="color:#34d399;">99.9%</span>
-            <span class="tele-sub">Auto-queue active</span>
-          </div>
-          <div class="tele-card">
-            <span class="tele-label">Account Safety</span>
-            <span class="tele-val" style="color:var(--cyan);">0 Bans</span>
-            <span class="tele-sub">Isolated bot nodes</span>
-          </div>
-          <div class="tele-card">
-            <span class="tele-label">Join Speed</span>
-            <span class="tele-val">1–2 Min</span>
-            <span class="tele-sub">Instant guild entry</span>
-          </div>
-        </div>
-      </div>
-
-      <!-- WALLET CREDITS BENTO CARD (1 Credit = ₹1) -->
-      <div class="panel-box wallet-glass-hero" id="credits-section">
-        <div class="section-head" style="margin-bottom:12px;">
-          <div>
-            <span class="hud-tag hud-tag-cyan">Wallet Credits · 1 Credit = ₹1</span>
-            <h2 class="section-title" style="margin-top:8px;">Buy <span class="text-gold-grad">Bot Credits</span></h2>
-            <p class="section-sub">Pehle UPI QR se Credits kharidein (UTR submit karein), phir unhi Credits se bina QR ke Guild Bots add karein.</p>
-          </div>
-          <div style="text-align:right;padding:10px 16px;border-radius:18px;background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.16);box-shadow:var(--inner-shine);">
-            <div style="font-size:10.5px;color:var(--muted);font-weight:600;">Available Balance</div>
-            <div class="font-display text-gold-grad tabular-nums" style="font-size:26px;font-weight:800;line-height:1.15;"><span id="wallet-balance-val">0</span> <small style="font-size:12px;">Credits</small></div>
-          </div>
-        </div>
-
-        <div class="preset-row" id="credit-pack-chips" style="margin-bottom:12px;">
-          <button type="button" class="preset-chip active" data-credit-pack="60">60 Cr · ₹60 (4 Bots)</button>
-          <button type="button" class="preset-chip" data-credit-pack="120">120 Cr · ₹120 (8 Bots)</button>
-          <button type="button" class="preset-chip" data-credit-pack="180">180 Cr · ₹180 (12 Bots)</button>
-          <button type="button" class="preset-chip" data-credit-pack="240">240 Cr · ₹240 (16 Bots)</button>
-          <button type="button" class="preset-chip" data-credit-pack="300">300 Cr · ₹300 (20 Bots)</button>
-          <button type="button" class="preset-chip" data-credit-pack="360">360 Cr · ₹360 (24 Bots)</button>
-          <button type="button" class="preset-chip" data-credit-pack="500">500 Cr · ₹500</button>
-        </div>
-
-        <div class="slot-flex">
-          <div style="flex:1;min-width:140px;">
-            <label class="field-label" for="buy-credits-input">Custom Credits Amount (1 Credit = ₹1)</label>
-            <input id="buy-credits-input" type="number" min="15" step="1" class="input-box font-mono" style="margin-bottom:0;" value="60" placeholder="Enter credits (min 15)" />
-          </div>
-          <button type="button" class="btn btn-gold" id="buy-credits-btn" style="height:42px;align-self:flex-end;">Buy 60 Credits (₹60) &rarr;</button>
-        </div>
-        <div id="buy-credits-calc" style="font-size:11px;color:var(--cyan);margin-top:8px;">Calculation: 60 Credits = ₹60 &bull; Enough for 4 Glory Bots (15 Credits / bot)</div>
       </div>
 
       <!-- ZONE 2: BOT TIERS MATRIX (MAX 24 BOTS PER ORDER) -->
@@ -1339,7 +1442,7 @@
         <div class="section-head">
           <div>
             <h2 class="section-title">Choose Your <span class="text-crimson-grad">Bot Squad Tier</span></h2>
-            <p class="section-sub">Max 24 Bots ek baar mein add kar sakte hain (zyada ke liye Credits rehne par wapas 24 ya 12 add karein)</p>
+            <p class="section-sub">Up to 24 bots per order (reorder anytime using Wallet Credits)</p>
           </div>
           <div class="region-pills">
             <span class="region-pill active" style="display:inline-flex;align-items:center;cursor:default;">🇮🇳 India (₹ INR)</span>
@@ -1362,29 +1465,28 @@
 
           <label class="field-label" for="guild-id-input">Target Guild ID</label>
           <input id="guild-id-input" type="text" inputmode="numeric" class="input-box font-mono" placeholder="Enter Free Fire Guild ID (e.g. 3048291042)" />
-          <p style="font-size:11px;color:#34d399;margin:-4px 0 10px;">Note: Bot add karne ke liye kripya apne guild ko default setting mei rakhe.</p>
+          <p style="font-size:11px;color:#34d399;margin:-4px 0 10px;">Note: Please keep your guild in default settings so bots can join smoothly.</p>
 
           <label class="field-label" for="deploy-server-select">Game Server</label>
           <select id="deploy-server-select" class="input-box">
             <option value="ind-sp">🇮🇳 India Special ⭐ (Safe Squad)</option>
-            <option value="ind">🇮🇳 India (₹)</option>
-            <option value="id">🇮🇩 Indonesia ($)</option>
-            <option value="vn">🇻🇳 Vietnam ($)</option>
-            <option value="bd">🇧🇩 Bangladesh (৳)</option>
+            <option value="ind">🇮🇳 India</option>
+            <option value="id">🇮🇩 Indonesia</option>
+            <option value="vn">🇻🇳 Vietnam</option>
+            <option value="bd">🇧🇩 Bangladesh</option>
           </select>
 
           <label class="field-label" for="deploy-bot-select">Bot Squad Count (Max 24 Bots · Paid via Credits)</label>
-          <div class="slot-flex">
-            <select id="deploy-bot-select" class="input-box">
-              <option value="4">4 Bots — 60 Credits (₹60)</option>
-              <option value="8">8 Bots — 120 Credits (₹120)</option>
-              <option value="12">12 Bots — 180 Credits (₹180)</option>
-              <option value="16">16 Bots — 240 Credits (₹240)</option>
-              <option value="20">20 Bots — 300 Credits (₹300)</option>
-              <option value="24">24 Bots — 360 Credits (₹360)</option>
-            </select>
-            <button type="button" class="btn btn-gold" id="deploy-add-btn" style="height:42px;">Use Credits</button>
-          </div>
+          <select id="deploy-bot-select" class="input-box">
+            <option value="4">4 Bots — 60 Credits (₹60)</option>
+            <option value="8">8 Bots — 120 Credits (₹120)</option>
+            <option value="12">12 Bots — 180 Credits (₹180)</option>
+            <option value="16">16 Bots — 240 Credits (₹240)</option>
+            <option value="20">20 Bots — 300 Credits (₹300)</option>
+            <option value="24">24 Bots — 360 Credits (₹360)</option>
+          </select>
+
+          <div id="deploy-pending-banner" class="hidden" style="margin-bottom:12px;padding:11px 13px;border-radius:14px;background:rgba(255,159,10,0.13);border:1px solid rgba(255,214,10,0.45);color:#ffe066;font-size:12px;line-height:1.45;"></div>
 
           <button type="button" class="btn btn-crimson btn-full" id="deploy-launch-btn">Deploy Bot Squad with Credits</button>
         </div>
@@ -1412,14 +1514,14 @@
               <span class="step-num">03</span>
               <div>
                 <div style="font-size:13px;font-weight:700;">Enter Guild ID (Up to 24 Bots / Order)</div>
-                <div style="font-size:11px;color:var(--muted);margin-top:2px;">4, 8, 12, 16, 20, ya 24 bots select karein. Zyada bots ke liye wapas 24 + 24 ya 12 add kar sakte hain.</div>
+                <div style="font-size:11px;color:var(--muted);margin-top:2px;">Choose 4, 8, 12, 16, 20, or 24 bots. Need more? Simply place another order with your remaining credits.</div>
               </div>
             </div>
             <div class="step-row">
               <span class="step-num">04</span>
               <div>
                 <div style="font-size:13px;font-weight:700;">Keep Guild in Default Setting</div>
-                <div style="font-size:11px;color:var(--muted);margin-top:2px;">Hamari team jaldi hi aapke guild mei bot add kr degi. Kripya apne guild ko default setting mei rakhe.</div>
+                <div style="font-size:11px;color:var(--muted);margin-top:2px;">Our team will add the bots to your guild shortly. Please keep your guild in default settings.</div>
               </div>
             </div>
           </div>
@@ -1452,7 +1554,7 @@
 
           <!-- Clean Cropped QR Only (No Extra Logos/Text/Name) -->
           <div class="qr-only-box">
-              <img id="user-qr-img" src="data:image/png;base64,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" alt="Payment QR Code" />
+              <img id="user-qr-img" src="assets/payment-qr.png" loading="lazy" alt="UPI Payment QR" />
           </div>
 
           <div id="pay-qty-wrap" style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px;border-radius:10px;background:var(--bg-tile);border:1px solid var(--border-strong);margin-bottom:12px;">
@@ -1561,7 +1663,7 @@
         <!-- LIVE REVENUE & SUMMARY STATS -->
         <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:10px;">
           <div class="tele-card">
-            <span class="tele-label">Verified Paise</span>
+            <span class="tele-label">Verified Revenue</span>
             <span class="tele-val text-gold-grad tabular-nums" id="adm-stat-rev">₹0</span>
             <span class="tele-sub">Verified UTR revenue</span>
           </div>
@@ -1588,7 +1690,7 @@
             <div>
               <span class="hud-tag hud-tag-gold" id="admin-vip-badge">VIP Free Access: OFF</span>
               <h3 class="font-display" style="font-size:20px;font-weight:700;margin-top:8px;text-transform:uppercase;">Full Website VIP Free Access</h3>
-              <p class="section-sub">Jab VIP ON hoga, sabhi logged-in users par sab kuch FREE (₹0) chalega—₹500 gate aur QR bypass ho jayega.</p>
+              <p class="section-sub">When VIP mode is ON, everything is FREE (₹0) for all logged-in users — access gate and QR checkout are bypassed.</p>
             </div>
             <button type="button" class="btn btn-gold" id="admin-vip-toggle-btn">Enable VIP Free Mode</button>
           </div>
@@ -1620,7 +1722,7 @@
             <div class="section-head" style="margin-bottom:10px;">
               <div>
                 <h3 class="section-title" style="font-size:18px;">Guild Bot <span class="text-gold-grad">Orders</span></h3>
-                <p class="section-sub">Confirm karke user Gmail par order SMS/email bhejein</p>
+                <p class="section-sub">Confirm orders and send email updates to users</p>
               </div>
               <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
                 <div class="filter-pills" id="adm-bot-filters">
@@ -1641,8 +1743,8 @@
           <div class="panel-box" style="border-color:rgba(34,211,238,0.45);">
             <div class="section-head" style="margin-bottom:10px;">
               <div>
-                <h3 class="section-title" style="font-size:18px;">User Gmail <span class="text-crimson-grad">Credits &amp; Verify</span></h3>
-                <p class="section-sub">User Gmail daal kar Credits check, Bonus add, ya Deduct karein</p>
+                <h3 class="section-title" style="font-size:18px;">User <span class="text-crimson-grad">Credits &amp; Verify</span></h3>
+                <p class="section-sub">Enter user email to check balance, add bonus credits, or deduct</p>
               </div>
               <span class="hud-tag hud-tag-cyan" id="admin-users-count">0 Users</span>
             </div>
@@ -1672,7 +1774,7 @@
           <!-- PRICING, GOOGLE APPS SCRIPT EMAIL, TELEGRAM, QR & SECURITY -->
           <div class="panel-box">
             <h3 class="section-title" style="font-size:18px;margin-bottom:4px;">Pricing, Email, QR &amp; Security</h3>
-            <p class="section-sub" style="margin-bottom:12px;">Har change live sync hota hai — QR, pricing, email OTP aur Telegram</p>
+            <p class="section-sub" style="margin-bottom:12px;">Every change syncs live — QR, pricing, email OTP, and Telegram</p>
 
             <form id="admin-settings-form">
               <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
@@ -1721,7 +1823,7 @@
               <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:6px;">
                 <div>
                   <label class="field-label" for="adm-tg-token-input">Telegram Bot Token (Opt)</label>
-                  <input id="adm-tg-token-input" type="text" autocomplete="off" class="input-box font-mono" placeholder="Or set TELEGRAM_BOT_TOKEN on Render" />
+                  <input id="adm-tg-token-input" type="text" autocomplete="off" class="input-box font-mono" placeholder="Or set TELEGRAM_BOT_TOKEN in Env" />
                 </div>
                 <div>
                   <label class="field-label" for="adm-tg-chat-input">Telegram Chat ID (Opt)</label>
@@ -1746,6 +1848,83 @@
   </main>
 
 
+  <!-- BUY CREDITS POPUP MODAL (ONLY Credits & Prices — Zero Bot Mentions) -->
+  <div id="buy-credits-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="buy-credits-modal-title">
+    <div class="modal-card" style="max-width:440px;border-color:rgba(255,214,10,0.42);">
+      <button type="button" class="modal-close" data-close-modal="buy-credits-modal" aria-label="Close">✕</button>
+      <div>
+        <span class="hud-tag hud-tag-cyan">Wallet Credits · 1 Credit = ₹1</span>
+        <h3 id="buy-credits-modal-title" class="font-display" style="font-size:22px;font-weight:800;margin-top:8px;">Buy <span class="text-gold-grad">Credits</span></h3>
+        <p style="font-size:12px;color:var(--muted);margin-top:4px;line-height:1.45;">Select a pack below to open the QR payment screen immediately.</p>
+      </div>
+
+      <div class="summary-strip" style="margin-top:12px;margin-bottom:4px;background:rgba(255,255,255,0.05);border-color:rgba(255,255,255,0.14);">
+        <span style="font-size:12px;font-weight:600;color:var(--muted);">Available Balance</span>
+        <span class="font-display text-gold-grad tabular-nums" style="font-size:20px;font-weight:800;"><span id="modal-wallet-balance">0</span> <small style="font-size:11px;">Credits</small></span>
+      </div>
+
+      <div id="buy-credits-pending-banner" class="hidden" style="margin-top:10px;padding:10px 12px;border-radius:13px;background:rgba(255,159,10,0.13);border:1px solid rgba(255,214,10,0.45);color:#ffe066;font-size:11.5px;line-height:1.45;"></div>
+
+      <div class="credit-list" id="buy-credits-price-list">
+        <button type="button" class="credit-price-row" data-credit-pack="60">
+          <div>
+            <div class="credit-amount-main tabular-nums">60 Credits</div>
+            <div style="font-size:11px;color:var(--muted);">1 Credit = ₹1</div>
+          </div>
+          <span class="credit-price-pill tabular-nums">₹60 &rarr;</span>
+        </button>
+        <button type="button" class="credit-price-row" data-credit-pack="120">
+          <div>
+            <div class="credit-amount-main tabular-nums">120 Credits</div>
+            <div style="font-size:11px;color:var(--muted);">1 Credit = ₹1</div>
+          </div>
+          <span class="credit-price-pill tabular-nums">₹120 &rarr;</span>
+        </button>
+        <button type="button" class="credit-price-row" data-credit-pack="180">
+          <div>
+            <div class="credit-amount-main tabular-nums">180 Credits</div>
+            <div style="font-size:11px;color:var(--muted);">1 Credit = ₹1</div>
+          </div>
+          <span class="credit-price-pill tabular-nums">₹180 &rarr;</span>
+        </button>
+        <button type="button" class="credit-price-row" data-credit-pack="240">
+          <div>
+            <div class="credit-amount-main tabular-nums">240 Credits</div>
+            <div style="font-size:11px;color:var(--muted);">1 Credit = ₹1</div>
+          </div>
+          <span class="credit-price-pill tabular-nums">₹240 &rarr;</span>
+        </button>
+        <button type="button" class="credit-price-row" data-credit-pack="300">
+          <div>
+            <div class="credit-amount-main tabular-nums">300 Credits</div>
+            <div style="font-size:11px;color:var(--muted);">1 Credit = ₹1</div>
+          </div>
+          <span class="credit-price-pill tabular-nums">₹300 &rarr;</span>
+        </button>
+        <button type="button" class="credit-price-row" data-credit-pack="360">
+          <div>
+            <div class="credit-amount-main tabular-nums">360 Credits</div>
+            <div style="font-size:11px;color:var(--muted);">1 Credit = ₹1</div>
+          </div>
+          <span class="credit-price-pill tabular-nums">₹360 &rarr;</span>
+        </button>
+        <button type="button" class="credit-price-row" data-credit-pack="500">
+          <div>
+            <div class="credit-amount-main tabular-nums">500 Credits</div>
+            <div style="font-size:11px;color:var(--muted);">1 Credit = ₹1</div>
+          </div>
+          <span class="credit-price-pill tabular-nums">₹500 &rarr;</span>
+        </button>
+      </div>
+
+      <label class="field-label" for="modal-custom-credits-input">Custom Credits Amount (Min 15 · ₹1 / Credit)</label>
+      <div class="slot-flex" style="margin-bottom:0;">
+        <input id="modal-custom-credits-input" type="number" min="15" step="1" class="input-box font-mono" style="margin-bottom:0;" value="60" placeholder="Enter credits (min 15)" />
+        <button type="button" class="btn btn-gold" id="modal-custom-credits-btn" style="height:44px;">Pay ₹60 &rarr;</button>
+      </div>
+    </div>
+  </div>
+
   <!-- ONE-TIME ₹500 WEBSITE ACCESS POPUP MODAL -->
   <div id="access-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="access-modal-title">
     <div class="modal-card">
@@ -1754,10 +1933,10 @@
         <span class="hud-tag hud-tag-gold">One-Time Website Access</span>
         <h3 id="access-modal-title" class="font-display" style="font-size:23px;font-weight:700;margin-top:8px;text-transform:uppercase;">Website Access Required</h3>
         <p style="font-size:13px;color:#dbe4f2;margin-top:8px;line-height:1.5;">
-          Glory Bots add karne ke liye aapko <strong id="access-fee-inline" class="text-gold-grad">₹500</strong> ka one-time website access lena padega.
+          A one-time <strong id="access-fee-inline" class="text-gold-grad">₹500</strong> website access unlock is required before deploying Glory Bots.
         </p>
         <p style="font-size:11px;color:var(--muted);margin-top:6px;line-height:1.45;">
-          Ek baar unlock hone ke baad aap <strong>4, 8, 12, 16, 20, ya 24 Bots</strong> (aur Credits hone par dubara jitni baar chahen) add kar sakte hain.
+          Once unlocked, you can deploy <strong>4, 8, 12, 16, 20, or 24 Bots</strong> anytime whenever you have Wallet Credits.
         </p>
         <p id="access-pending-label" style="font-size:11px;color:var(--cyan);margin-top:8px;font-weight:600;"></p>
       </div>
@@ -1778,13 +1957,13 @@
   <div id="gas-guide-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
     <div class="modal-card" style="max-width:480px;border-color:rgba(34,211,238,0.5);">
       <button type="button" class="modal-close" data-close-modal="gas-guide-modal" aria-label="Close">✕</button>
-      <span class="hud-tag hud-tag-cyan">Free Gmail Sender · Render Free Tier</span>
+      <span class="hud-tag hud-tag-cyan">Free Email Sender · Cloud Server</span>
       <h3 class="font-display" style="font-size:20px;font-weight:700;margin-top:8px;text-transform:uppercase;">Google Apps Script Setup (Mobile Chrome)</h3>
       <ol style="font-size:12px;color:#dbe4f2;line-height:1.55;margin:10px 0 12px 18px;">
-        <li>Phone ke Chrome browser mein <strong>script.google.com</strong> kholein (<strong>snkgamingpl@gmail.com</strong> se login karke) &rarr; <strong>New Project</strong> dabayein.</li>
-        <li>Purana code hata kar neeche wala code paste karein aur Save icon dabayein.</li>
-        <li><strong>Deploy &rarr; New deployment &rarr; Web app</strong> chunein: <em>Execute as: Me</em> aur <em>Who has access: Anyone</em> karke <strong>Deploy</strong> karein (permission Allow karein).</li>
-        <li>Mila hua <strong>Web app URL</strong> yahan Admin Settings (ya Render Env <code>GMAIL_WEBHOOK_URL</code>) mein paste karein!</li>
+        <li>Open <strong>script.google.com</strong> in Chrome (signed in as <strong>snkgamingpl@gmail.com</strong>) &rarr; tap <strong>New Project</strong>.</li>
+        <li>Replace all default code with the snippet below and tap Save.</li>
+        <li>Choose <strong>Deploy &rarr; New deployment &rarr; Web app</strong>: set <em>Execute as: Me</em> and <em>Who has access: Anyone</em>, then click <strong>Deploy</strong> (allow permissions).</li>
+        <li>Paste the resulting <strong>Web app URL</strong> into Admin Settings (or Server Env <code>GMAIL_WEBHOOK_URL</code>).</li>
       </ol>
       <pre id="gas-snippet-pre" style="background:#080a0f;border:1px solid var(--border-strong);border-radius:8px;padding:10px;font-size:10.5px;overflow-x:auto;color:#6ee7b7;line-height:1.45;">function doPost(e) {
   var d = JSON.parse(e.postData.contents);
@@ -1810,13 +1989,13 @@
         <span id="utr-err-tag" class="hud-tag hud-tag-green">Order Submitted</span>
         <h3 id="utr-err-title" class="font-display" style="font-size:23px;font-weight:700;margin-top:8px;text-transform:uppercase;color:#34d399;">Order Received</h3>
         <p id="utr-err-reason" style="font-size:13px;color:#dbe4f2;margin-top:8px;line-height:1.55;">
-          Hamari team jaldi hi aapke guild mei bot add kr degi. Kripya apne guild ko default setting mei rakhe.
+          Our team will add the bots to your guild shortly. Please keep your guild in default settings.
         </p>
         <div id="utr-err-ref-box" style="margin-top:10px;padding:8px 10px;border-radius:8px;background:rgba(16,185,129,0.1);border:1px solid rgba(16,185,129,0.35);font-size:12px;">
           Reference / UTR: <span id="utr-err-value" class="font-mono" style="color:#ffd166;font-weight:700;">—</span>
         </div>
         <p id="utr-err-subnote" style="font-size:11px;color:var(--muted);margin-top:8px;line-height:1.45;">
-          Admin verify karte hi aapke Wallet Credits / Order Status live update ho jayenge.
+          Your Wallet Credits and Order Status will update automatically once verified by Admin.
         </p>
       </div>
 
@@ -1833,14 +2012,22 @@
     <div class="modal-card" style="border-color:rgba(34,211,238,0.45);">
       <button type="button" class="modal-close" data-close-modal="settings-modal" aria-label="Close">✕</button>
       <h3 id="settings-title" class="font-display" style="font-size:20px;font-weight:700;text-transform:uppercase;margin-bottom:4px;">Account Settings</h3>
-      <p style="font-size:11px;color:var(--muted);margin-bottom:14px;">Update display name or logout from your Gmail account</p>
+      <p style="font-size:11px;color:var(--muted);margin-bottom:14px;">Update username, change password, or logout</p>
 
-      <label class="field-label" for="settings-name-input">Guild / Display Name</label>
-      <input id="settings-name-input" type="text" class="input-box" placeholder="Guild Leader" />
+      <label class="field-label" for="settings-name-input">Username</label>
+      <input id="settings-name-input" type="text" maxlength="24" class="input-box font-mono" placeholder="Username" />
+
+      <div id="settings-pw-wrap">
+        <label class="field-label" for="settings-current-pw-input" id="settings-current-pw-label">Current Password (only if changing password)</label>
+        <input id="settings-current-pw-input" type="password" autocomplete="current-password" class="input-box font-mono" placeholder="Leave blank to keep current password" />
+
+        <label class="field-label" for="settings-new-pw-input">New Password (Optional · min 6 chars)</label>
+        <input id="settings-new-pw-input" type="password" autocomplete="new-password" minlength="6" class="input-box font-mono" placeholder="Set or change password" />
+      </div>
 
       <div style="display:flex;flex-direction:column;gap:8px;">
         <button type="button" class="btn btn-crimson btn-full" id="settings-save-btn">Save Profile</button>
-        <button type="button" class="btn btn-ghost btn-full" id="settings-logout-btn">Logout Gmail Account</button>
+        <button type="button" class="btn btn-ghost btn-full" id="settings-logout-btn">Logout Account</button>
       </div>
     </div>
   </div>
@@ -1851,7 +2038,7 @@
       const USER_TOKEN_KEY = "ffglory_user_token_v1";
       const ADMIN_TOKEN_KEY = "ffglory_admin_token_v1";
       const MAX_BOTS_PER_ORDER = 24;
-      const GUILD_DEFAULT_MSG = "Hamari team jaldi hi aapke guild mei bot add kr degi. Kripya apne guild ko default setting mei rakhe.";
+      const GUILD_DEFAULT_MSG = "Our team will add the bots to your guild shortly. Please keep your guild in default settings.";
 
       const BOT_PLANS = [
         { id: "bots-4",  bots: 4,  squads: "1 Squad",  glory: "10–50K Avg Glory",  tier: "Safe Starter", featured: false },
@@ -1863,22 +2050,20 @@
       ];
 
       const FAQS = [
-        { q: "Gmail OTP Login aur Verified Profile kaise milta hai?", a: "Website kholte hi aap apne Gmail par 6-digit OTP se login karte hain. Aapke Credits, Orders aur Access aapke Gmail account mein hamesha save rehte hain. Admin verify karte hi aapke profile par Verified badge aata hai aur snkgamingpl@gmail.com se confirmation email milta hai." },
-        { q: "Wallet Credit System kaise kaam karta hai?", a: "1 Credit = ₹1 hai. Pehle QR + 12-digit UTR se Credits kharidein. Admin verify karte hi Credits account mein add honge—phir unhi Credits se bina dobara QR scan kiye Guild ID par bots add karein." },
-        { q: "Ek baar mein max kitne Glory Bots add ho sakte hain?", a: "Ek order mein 4, 8, 12, 16, 20, ya max 24 Bots add kar sakte hain (₹15 / bot). Agar 24 se zyada bots chahiye to Credits rehne par wapas 24 + 24 ya 12 dubara add kar sakte hain." },
-        { q: "Bot add karwane ke liye guild setting kya rakhni hai?", a: "Hamari team jaldi hi aapke guild mei bot add kr degi. Kripya apne guild ko default setting mei rakhe." }
+        { q: "How do Sign Up, Password Login, and Verified Profile work?", a: "During first-time Sign Up, choose a Username, enter your Email, create a Password, and verify once with a 6-digit email OTP. Afterward, sign in anytime without OTP using your Username or Email and Password. Once verified by Admin, your profile shows a Verified badge and receives confirmation emails." },
+        { q: "How does the Wallet Credit System work?", a: "1 Credit = ₹1. Select a pack from the Buy Credits popup, scan the QR, and submit your 12-digit UTR. Once verified by Admin, credits are added to your wallet so you can deploy bots to any Guild ID anytime without rescanning." },
+        { q: "What is the maximum number of Glory Bots per order?", a: "You can order 4, 8, 12, 16, 20, or up to 24 Bots per order (₹15 / bot). If you need more than 24 bots, simply place another order using your remaining credits." },
+        { q: "What guild settings are required before bot deployment?", a: "Our team will add the bots to your guild shortly. Please keep your guild in default settings." }
       ];
 
       const SERVER_META = {
-        ind: { symbol: "₹", rate: 1,     label: "India" },
-        id:  { symbol: "$", rate: 0.012, label: "Indonesia" },
-        vn:  { symbol: "$", rate: 0.012, label: "Vietnam" },
-        bd:  { symbol: "৳", rate: 1.45,  label: "Bangladesh" }
+        ind: { symbol: "₹", rate: 1, label: "India" }
       };
 
       const defaultState = {
         email: "",
         username: "Guild Leader",
+        hasPassword: false,
         credits: 0,
         server: "ind",
         hasWebsiteAccess: false,
@@ -1895,8 +2080,11 @@
         orders: []
       };
 
+      const HAS_ACCOUNT_KEY = "ffglory_has_account_v1";
+      const SAVED_ID_KEY = "ffglory_saved_identifier_v1";
+
       let state = loadState();
-      let userToken = loadStorageKey(USER_TOKEN_KEY);
+      let userToken = loadUserToken();
       let adminToken = loadStorageKey(ADMIN_TOKEN_KEY);
       let adminOrders = [];
       let adminUsers = [];
@@ -1907,7 +2095,12 @@
       let pendingBotAction = null;
       let lastBrowseTab = "home";
       let serverOnline = isHttpServerMode();
-      let authPendingEmail = "";
+      let signupPending = { email: "", username: "", password: "" };
+      let resetPendingIdentifier = "";
+      let activeAuthMode = loadStorageKey(HAS_ACCOUNT_KEY) === "1" ? "signin" : "signup";
+      let lastUserFingerprint = "";
+      let botOrderSubmitting = false;
+      let paymentSubmitting = false;
       let activePayment = {
         title: "60 Wallet Credits",
         subtitle: "1 Credit = ₹1 · Use credits to buy Glory Bots",
@@ -1932,11 +2125,26 @@
         try { return localStorage.getItem(k) || ""; } catch { return ""; }
       }
 
-      function saveUserToken(tok) {
+      function loadUserToken() {
+        try { return localStorage.getItem(USER_TOKEN_KEY) || sessionStorage.getItem(USER_TOKEN_KEY) || ""; } catch { return ""; }
+      }
+
+      function saveUserToken(tok, persistent = true) {
         userToken = tok || "";
         try {
-          if (userToken) localStorage.setItem(USER_TOKEN_KEY, userToken);
-          else localStorage.removeItem(USER_TOKEN_KEY);
+          localStorage.removeItem(USER_TOKEN_KEY);
+          sessionStorage.removeItem(USER_TOKEN_KEY);
+          if (userToken) {
+            if (persistent) localStorage.setItem(USER_TOKEN_KEY, userToken);
+            else sessionStorage.setItem(USER_TOKEN_KEY, userToken);
+          }
+        } catch {}
+      }
+
+      function markAccountKnown(identifier = "") {
+        try {
+          localStorage.setItem(HAS_ACCOUNT_KEY, "1");
+          if (identifier) localStorage.setItem(SAVED_ID_KEY, identifier);
         } catch {}
       }
 
@@ -2012,7 +2220,7 @@
       function updateSyncPill(online, syncLabel = "") {
         const pill = document.getElementById("sync-status-pill");
         if (pill) {
-          pill.textContent = online ? "· Live Render Sync" : "· Static / Local Preview";
+          pill.textContent = online ? "· Live Sync" : "· Static / Preview Mode";
           pill.style.color = online ? "#34d399" : "#fbbf24";
         }
         const adminBadge = document.getElementById("admin-sync-badge");
@@ -2022,7 +2230,7 @@
             adminBadge.textContent = `● Live Server · ${stamp}`;
             adminBadge.className = "hud-tag hud-tag-green";
           } else {
-            adminBadge.textContent = "⚠ Static Mode (Run python3 server.py on Render)";
+            adminBadge.textContent = "⚠ Offline / Preview Mode";
             adminBadge.className = "hud-tag hud-tag-red";
           }
         }
@@ -2044,6 +2252,7 @@
 
       function showToast(msg, type = "info") {
         const wrap = document.getElementById("toast-wrap");
+        while (wrap.children.length >= 2) wrap.firstElementChild.remove();
         const el = document.createElement("div");
         el.className = "toast" + (type === "warn" ? " warn" : type === "ok" ? " ok" : "");
         el.textContent = msg;
@@ -2052,7 +2261,7 @@
           el.style.opacity = "0";
           el.style.transition = "opacity 0.2s ease";
           setTimeout(() => el.remove(), 220);
-        }, 2800);
+        }, 2600);
       }
 
       function formatAmount(inrAmount) {
@@ -2100,16 +2309,51 @@
           guildInp.scrollIntoView({ behavior: "smooth", block: "center" });
           guildInp.focus();
         }
-        showToast("Pehle apna Target Guild ID enter karein, phir Credits se deploy karein!", "warn");
+        showToast("Please enter your Target Guild ID first, then deploy with Credits!", "warn");
+      }
+
+      function getPendingPaymentOrder() {
+        return (state.orders || []).find(o => o.status === "pending" && !o.targetId) || null;
+      }
+
+      function getPendingBotOrder() {
+        return (state.orders || []).find(o => o.status === "pending" && Boolean(o.targetId)) || null;
+      }
+
+      function showPendingLockModal(kind, pendingOrder, triggerEl, fallbackReason = "") {
+        const isBot = kind === "bot";
+        const refText = pendingOrder
+          ? (isBot ? `Guild ID: ${pendingOrder.targetId}` : (pendingOrder.utr || "—"))
+          : "Active Order";
+        const reasonText = pendingOrder
+          ? (isBot
+            ? `Your order (${pendingOrder.title} for Guild ${pendingOrder.targetId}) is already active. Only one order is allowed at a time.`
+            : `Your payment order (${pendingOrder.title} · UTR: ${pendingOrder.utr}) is already active. Only one payment order is allowed at a time.`)
+          : (fallbackReason || "Order already active. Please wait until Admin confirms or verifies your current order.");
+        showUtrStatusModal({
+          tag: isBot ? "Order Active" : "Payment Active",
+          isSuccess: false,
+          title: "Order Already Active",
+          enteredUtr: refText,
+          reason: reasonText,
+          subnote: "Please wait until Admin confirms or verifies your active order.",
+          triggerEl
+        });
       }
 
       function handleBotAction(action, triggerEl) {
         if (!state.email) {
           applyAuthGateUi();
-          showToast("Pehle Gmail OTP se login karein", "warn");
+          showToast("Please sign in to your account first", "warn");
           return;
         }
         if (action.type === "buy-credits") {
+          const pendingPay = getPendingPaymentOrder();
+          if (!state.vipMode && pendingPay) {
+            showToast("Order already active — wait for Admin verification", "warn");
+            showPendingLockModal("payment", pendingPay, triggerEl);
+            return;
+          }
           executeBotAction(action, triggerEl);
           return;
         }
@@ -2117,7 +2361,19 @@
           executeVipFreeAction(action, triggerEl);
           return;
         }
+        const pendingBot = getPendingBotOrder();
+        if (pendingBot) {
+          showToast("Order already active — wait for Admin confirmation", "warn");
+          showPendingLockModal("bot", pendingBot, triggerEl);
+          return;
+        }
         if (state.accessGateEnabled && !state.hasWebsiteAccess) {
+          const pendingPay = getPendingPaymentOrder();
+          if (pendingPay) {
+            showToast("Order already active — wait for Admin verification", "warn");
+            showPendingLockModal("payment", pendingPay, triggerEl);
+            return;
+          }
           pendingBotAction = action;
           const feeFormatted = formatAmount(Number(state.accessFeeInr) || 500);
           document.getElementById("access-fee-inline").textContent = feeFormatted;
@@ -2133,6 +2389,7 @@
       }
 
       async function executeVipFreeAction(action, triggerEl) {
+        if (botOrderSubmitting) return;
         const bots = Math.min(MAX_BOTS_PER_ORDER, Number(action.botCredits) || Number(action.botsCount) || Number(document.getElementById("deploy-bot-select").value) || 4);
         const targetId = document.getElementById("guild-id-input").value.trim();
         if (!targetId) {
@@ -2144,157 +2401,194 @@
           ? serverSelect.selectedOptions[0].textContent
           : ((SERVER_META[state.server] && SERVER_META[state.server].label) || "India");
 
-        if (isHttpServerMode()) {
-          try {
-            const resp = await apiFetch("/api/orders/spend-credits", {
-              method: "POST",
-              body: { title: `${bots} GLORY BOTS (VIP Free)`, targetId, serverLabel, botsCount: bots }
-            });
-            serverOnline = true;
-            await syncUserFromServer({ silent: true });
-            if (adminUnlocked) syncAdminFromServer({ silent: true });
-            showUtrStatusModal({
-              tag: "VIP Free Activated",
-              isSuccess: true,
-              title: `${bots} GLORY BOTS Queued`,
-              enteredUtr: `Guild ID: ${targetId}`,
-              reason: resp.message || GUILD_DEFAULT_MSG,
-              subnote: "VIP Free Mode active — ₹0 charge laga hai.",
-              triggerEl
-            });
-            return;
-          } catch {}
+        botOrderSubmitting = true;
+        const launchBtn = document.getElementById("deploy-launch-btn");
+        if (launchBtn) launchBtn.disabled = true;
+        try {
+          if (isHttpServerMode()) {
+            try {
+              const resp = await apiFetch("/api/orders/spend-credits", {
+                method: "POST",
+                body: { title: `${bots} GLORY BOTS (VIP Free)`, targetId, serverLabel, botsCount: bots }
+              });
+              serverOnline = true;
+              await syncUserFromServer({ silent: true });
+              if (adminUnlocked) syncAdminFromServer({ silent: true });
+              showUtrStatusModal({
+                tag: "VIP Free Activated",
+                isSuccess: true,
+                title: `${bots} GLORY BOTS Queued`,
+                enteredUtr: `Guild ID: ${targetId}`,
+                reason: resp.message || GUILD_DEFAULT_MSG,
+                subnote: "VIP Free Mode active — ₹0 charged.",
+                triggerEl
+              });
+              return;
+            } catch {}
+          }
+          state.orders.unshift({
+            id: "VIP-" + Date.now(),
+            userEmail: state.email,
+            title: `${bots} GLORY BOTS (VIP Free)`,
+            targetId,
+            serverLabel,
+            botsCount: bots,
+            qty: 1,
+            utr: "VIP-FREE-PASS",
+            amountDisplay: "FREE",
+            status: "verified",
+            isAccessPass: false,
+            botCredits: 0,
+            credited: true,
+            date: new Date().toLocaleString()
+          });
+          saveState();
+          renderProfile();
+          renderAdmin();
+          renderHistory();
+          showUtrStatusModal({
+            tag: "VIP Free Activated",
+            isSuccess: true,
+            title: `${bots} GLORY BOTS Queued`,
+            enteredUtr: `Guild ID: ${targetId}`,
+            reason: GUILD_DEFAULT_MSG,
+            subnote: "VIP Free Mode active — ₹0 charged.",
+            triggerEl
+          });
+        } finally {
+          botOrderSubmitting = false;
+          if (launchBtn) launchBtn.disabled = false;
         }
-        state.orders.unshift({
-          id: "VIP-" + Date.now(),
-          userEmail: state.email,
-          title: `${bots} GLORY BOTS (VIP Free)`,
-          targetId,
-          serverLabel,
-          botsCount: bots,
-          qty: 1,
-          utr: "VIP-FREE-PASS",
-          amountDisplay: "FREE",
-          status: "verified",
-          isAccessPass: false,
-          botCredits: 0,
-          credited: true,
-          date: new Date().toLocaleString()
-        });
-        saveState();
-        renderProfile();
-        renderAdmin();
-        renderHistory();
-        showUtrStatusModal({
-          tag: "VIP Free Activated",
-          isSuccess: true,
-          title: `${bots} GLORY BOTS Queued`,
-          enteredUtr: `Guild ID: ${targetId}`,
-          reason: GUILD_DEFAULT_MSG,
-          subnote: "VIP Free Mode active — ₹0 charge laga hai.",
-          triggerEl
-        });
       }
 
       async function spendCreditsForOrder({ action, targetId, botsCount, costCredits, triggerEl }) {
+        if (botOrderSubmitting) return;
+        const pendingBot = getPendingBotOrder();
+        if (!state.vipMode && pendingBot) {
+          showToast("Order already active — wait for Admin confirmation", "warn");
+          showPendingLockModal("bot", pendingBot, triggerEl);
+          return;
+        }
+
         const serverSelect = document.getElementById("deploy-server-select");
         const serverLabel = (serverSelect && serverSelect.selectedOptions[0])
           ? serverSelect.selectedOptions[0].textContent
           : ((SERVER_META[state.server] && SERVER_META[state.server].label) || "India");
         const orderTitle = action.title || `${botsCount} GLORY BOTS`;
 
-        if (isHttpServerMode()) {
-          try {
-            const resp = await apiFetch("/api/orders/spend-credits", {
-              method: "POST",
-              body: { title: orderTitle, targetId, serverLabel, botsCount }
-            });
-            serverOnline = true;
-            updateSyncPill(true);
-            await syncUserFromServer({ silent: true });
-            if (adminUnlocked) syncAdminFromServer({ silent: true });
-            showUtrStatusModal({
-              tag: `Credits Used: -${costCredits} Cr`,
-              isSuccess: true,
-              title: `${orderTitle} Ordered`,
-              enteredUtr: `Guild ID: ${targetId}`,
-              reason: resp.message || GUILD_DEFAULT_MSG,
-              subnote: `Remaining Balance: ${state.credits} Credits · Admin Panel mein bhej diya gaya hai.`,
-              triggerEl
-            });
-            return;
-          } catch (err) {
-            if (err && err.data && err.data.code === "ACCESS_REQUIRED") {
-              pendingBotAction = action;
-              openModal("access-modal", triggerEl);
-              return;
-            }
-            if (err && err.data && err.data.code === "INSUFFICIENT_CREDITS") {
-              await syncUserFromServer({ silent: true });
-              const cur = Number(err.data.currentCredits) || state.credits || 0;
-              const need = Number(err.data.neededCredits) || costCredits;
-              const topup = Math.max(1, need - cur);
-              showToast(`Credits kam hain (${cur}/${need} Cr) — pehle ${topup} Credits add karein!`, "warn");
-              openPaymentPage({
-                title: `${topup} Wallet Credits Pack`,
-                subtitle: `${need} Credits chahiye ${orderTitle} ke liye (Wallet: ${cur} Cr)`,
-                unitPriceInr: topup,
-                qty: 1,
-                allowQty: true,
-                isAccessPass: false,
-                botCredits: topup,
-                botsCount: 0,
-                category: "credits"
-              });
-              return;
-            }
-            if (err && err.status === 401) {
-              saveUserToken("");
-              state.email = "";
-              applyAuthGateUi();
-              showToast("Session expire ho gaya — kripya dubara OTP se login karein", "warn");
-              return;
-            }
-            if (err && err.status && err.status >= 400 && err.status < 500) {
-              showToast(err.message || "Order failed", "warn");
-              return;
-            }
-          }
+        botOrderSubmitting = true;
+        const launchBtn = document.getElementById("deploy-launch-btn");
+        if (launchBtn) {
+          launchBtn.disabled = true;
+          launchBtn.textContent = "Submitting Order...";
         }
 
-        // Local fallback
-        state.credits = Math.max(0, (Number(state.credits) || 0) - costCredits);
-        state.orders.unshift({
-          id: "BOT-" + Date.now(),
-          userEmail: state.email,
-          title: orderTitle,
-          targetId,
-          serverLabel,
-          botsCount,
-          qty: 1,
-          utr: `CR-${costCredits}`,
-          amountDisplay: `${costCredits} Credits (₹${costCredits})`,
-          creditCost: costCredits,
-          status: "pending",
-          isAccessPass: false,
-          botCredits: 0,
-          credited: true,
-          date: new Date().toLocaleString()
-        });
-        saveState();
-        renderProfile();
-        renderTiersGrid();
-        renderAdmin();
-        renderHistory();
-        showUtrStatusModal({
-          tag: `Credits Used: -${costCredits} Cr`,
-          isSuccess: true,
-          title: `${orderTitle} Ordered`,
-          enteredUtr: `Guild ID: ${targetId}`,
-          reason: GUILD_DEFAULT_MSG,
-          subnote: `Remaining Balance: ${state.credits} Credits`,
-          triggerEl
-        });
+        try {
+          if (isHttpServerMode()) {
+            try {
+              const resp = await apiFetch("/api/orders/spend-credits", {
+                method: "POST",
+                body: { title: orderTitle, targetId, serverLabel, botsCount }
+              });
+              serverOnline = true;
+              updateSyncPill(true);
+              await syncUserFromServer({ silent: true });
+              if (adminUnlocked) syncAdminFromServer({ silent: true });
+              showUtrStatusModal({
+                tag: `Credits Used: -${costCredits} Cr`,
+                isSuccess: true,
+                title: `${orderTitle} Ordered`,
+                enteredUtr: `Guild ID: ${targetId}`,
+                reason: resp.message || GUILD_DEFAULT_MSG,
+                subnote: `Remaining Balance: ${state.credits} Credits · Sent to order queue.`,
+                triggerEl
+              });
+              return;
+            } catch (err) {
+              if (err && err.data && err.data.code === "PENDING_ORDER_EXISTS") {
+                await syncUserFromServer({ silent: true });
+                showToast("Order already active — wait for Admin confirmation", "warn");
+                showPendingLockModal("bot", getPendingBotOrder(), triggerEl, err.message);
+                return;
+              }
+              if (err && err.data && err.data.code === "ACCESS_REQUIRED") {
+                pendingBotAction = action;
+                openModal("access-modal", triggerEl);
+                return;
+              }
+              if (err && err.data && err.data.code === "INSUFFICIENT_CREDITS") {
+                await syncUserFromServer({ silent: true });
+                const cur = Number(err.data.currentCredits) || state.credits || 0;
+                const need = Number(err.data.neededCredits) || costCredits;
+                const topup = Math.max(1, need - cur);
+                showToast(`Insufficient credits (${cur}/${need} Cr) — add ${topup} more Credits first!`, "warn");
+                openPaymentPage({
+                  title: `${topup} Wallet Credits Pack`,
+                  subtitle: `Need ${need} Credits for ${orderTitle} (Wallet: ${cur} Cr)`,
+                  unitPriceInr: topup,
+                  qty: 1,
+                  allowQty: true,
+                  isAccessPass: false,
+                  botCredits: topup,
+                  botsCount: 0,
+                  category: "credits"
+                });
+                return;
+              }
+              if (err && err.status === 401) {
+                saveUserToken("");
+                state.email = "";
+                applyAuthGateUi();
+                showToast("Session expired — please sign in again", "warn");
+                return;
+              }
+              if (err && err.status && err.status >= 400 && err.status < 500) {
+                showToast(err.message || "Order failed", "warn");
+                return;
+              }
+            }
+          }
+
+          // Local fallback
+          state.credits = Math.max(0, (Number(state.credits) || 0) - costCredits);
+          state.orders.unshift({
+            id: "BOT-" + Date.now(),
+            userEmail: state.email,
+            title: orderTitle,
+            targetId,
+            serverLabel,
+            botsCount,
+            qty: 1,
+            utr: `CR-${costCredits}`,
+            amountDisplay: `${costCredits} Credits (₹${costCredits})`,
+            creditCost: costCredits,
+            status: "pending",
+            isAccessPass: false,
+            botCredits: 0,
+            credited: true,
+            date: new Date().toLocaleString()
+          });
+          saveState();
+          renderProfile();
+          renderTiersGrid();
+          renderAdmin();
+          renderHistory();
+          showUtrStatusModal({
+            tag: `Credits Used: -${costCredits} Cr`,
+            isSuccess: true,
+            title: `${orderTitle} Ordered`,
+            enteredUtr: `Guild ID: ${targetId}`,
+            reason: GUILD_DEFAULT_MSG,
+            subnote: `Remaining Balance: ${state.credits} Credits`,
+            triggerEl
+          });
+        } finally {
+          botOrderSubmitting = false;
+          if (launchBtn) {
+            launchBtn.disabled = false;
+            renderProfile();
+          }
+        }
       }
 
       function executeBotAction(action, triggerEl) {
@@ -2316,7 +2610,7 @@
 
         const botsCount = Number(action.botCredits) || Number(action.botsCount) || Number(document.getElementById("deploy-bot-select").value) || 4;
         if (botsCount > MAX_BOTS_PER_ORDER) {
-          showToast("Max 24 Bots ek baar mein add kar sakte hain. Dubara 24 ya 12 add karein!", "warn");
+          showToast("Max 24 Bots per order. Place another order for more!", "warn");
           return;
         }
         const rate = Number(state.ratePerBotInr) || 15;
@@ -2332,8 +2626,8 @@
           const shortfall = Math.max(1, costCredits - current);
           showToast(
             current > 0
-              ? `Wallet mei ${current} Credits hain — ${shortfall} Credits aur buy karein!`
-              : `${botsCount} Bots ke liye ${costCredits} Credits buy karein!`,
+              ? `Wallet has ${current} Credits — buy ${shortfall} more Credits!`
+              : `Buy ${costCredits} Credits for ${botsCount} Bots!`,
             "info"
           );
           openPaymentPage({
@@ -2357,11 +2651,12 @@
 
       function syncDeploySelectOptions(rate) {
         const sel = document.getElementById("deploy-bot-select");
-        if (!sel) return;
+        if (!sel || sel.dataset.renderedRate === String(rate)) return;
         const currentVal = sel.value || "4";
         const presets = [4, 8, 12, 16, 20, 24];
         sel.innerHTML = presets.map(b => `<option value="${b}">${b} Bots — ${b * rate} Credits (${formatAmount(b * rate)})</option>`).join("");
         sel.value = presets.includes(Number(currentVal)) ? currentVal : "4";
+        sel.dataset.renderedRate = String(rate);
       }
 
       function renderTiersGrid() {
@@ -2371,20 +2666,23 @@
         const walletCr = Number(state.credits) || 0;
         const feeFormatted = formatAmount(Number(state.accessFeeInr) || 500);
         const gateBlocked = !state.hasWebsiteAccess && state.accessGateEnabled;
+        const activeBot = !state.vipMode ? getPendingBotOrder() : null;
 
         grid.innerHTML = BOT_PLANS.map((plan, idx) => {
           const priceInr = plan.bots * rate;
           const canAfford = walletCr >= priceInr;
           const footerLeft = state.vipMode
             ? "Instant VIP Unlock"
-            : gateBlocked
-              ? `Requires ${feeFormatted} 1st Access`
-              : canAfford
-                ? `Wallet Ready (${priceInr} Cr)`
-                : `${priceInr} Credits (${formatAmount(priceInr)})`;
-          const footerRight = state.vipMode ? "Claim Free" : canAfford ? "Deploy with Credits" : "Add Credits";
+            : activeBot
+              ? "Order Already Active"
+              : gateBlocked
+                ? `Requires ${feeFormatted} 1st Access`
+                : canAfford
+                  ? `Wallet Ready (${priceInr} Cr)`
+                  : `${priceInr} Credits (${formatAmount(priceInr)})`;
+          const footerRight = state.vipMode ? "Claim Free" : activeBot ? "Order Active" : canAfford ? "Deploy with Credits" : "Add Credits";
           return `
-          <button type="button" class="tier-card ${plan.featured ? "featured" : ""}" style="--stagger:${idx}" data-plan-id="${plan.id}">
+          <button type="button" class="tier-card ${plan.featured ? "featured" : ""}" data-plan-id="${plan.id}">
             <div class="tier-top">
               <div>
                 <span class="hud-tag ${state.vipMode ? "hud-tag-gold" : plan.featured ? "hud-tag-gold" : "hud-tag-red"}" style="margin-bottom:6px;display:inline-block;">${state.vipMode ? "★ VIP FREE" : plan.tier}</span>
@@ -2423,25 +2721,26 @@
         applyAuthGateUi();
         const name = state.username || "Guild Leader";
         document.getElementById("hud-credits-val").textContent = state.credits;
-        const walletEl = document.getElementById("wallet-balance-val");
-        if (walletEl) walletEl.textContent = state.credits;
+        const modalWalletEl = document.getElementById("modal-wallet-balance");
+        if (modalWalletEl) modalWalletEl.textContent = state.credits;
         document.getElementById("settings-name-input").value = name;
 
+        const curPwInput = document.getElementById("settings-current-pw-input");
+        const curPwLabel = document.getElementById("settings-current-pw-label");
+        if (curPwInput && curPwLabel) {
+          const hasPw = Boolean(state.hasPassword);
+          curPwInput.classList.toggle("hidden", !hasPw);
+          curPwLabel.classList.toggle("hidden", !hasPw);
+        }
+
         const verTop = document.getElementById("hud-verified-badge");
-        const verChip = document.getElementById("profile-verified-chip");
-        if (state.isVerified) {
-          if (verTop) { verTop.textContent = "✓ Verified"; verTop.className = "hud-tag hud-tag-green"; }
-          if (verChip) {
-            verChip.textContent = "✓ Account Verified";
-            verChip.style.color = "#34d399";
-            verChip.style.borderColor = "rgba(16,185,129,0.5)";
-          }
-        } else {
-          if (verTop) { verTop.textContent = "Pending Verify"; verTop.className = "hud-tag hud-tag-gold"; }
-          if (verChip) {
-            verChip.textContent = "Account: Pending Verify";
-            verChip.style.color = "#fbbf24";
-            verChip.style.borderColor = "rgba(245,158,11,0.4)";
+        if (verTop) {
+          if (state.isVerified) {
+            verTop.textContent = "✓ Verified";
+            verTop.className = "hud-tag hud-tag-green";
+          } else {
+            verTop.textContent = "Pending Verify";
+            verTop.className = "hud-tag hud-tag-gold";
           }
         }
 
@@ -2452,27 +2751,51 @@
         const feeFormatted = formatAmount(Number(state.accessFeeInr) || 500);
         const heroBadge = document.getElementById("hero-access-badge");
         const deployChip = document.getElementById("deploy-status-chip");
+        const pendingBot = getPendingBotOrder();
+        const pendingBanner = document.getElementById("deploy-pending-banner");
+        const launchBtn = document.getElementById("deploy-launch-btn");
         if (state.vipMode) {
           heroBadge.textContent = "★ VIP FREE ACCESS ACTIVE";
           heroBadge.className = "hud-tag hud-tag-gold";
           deployChip.textContent = "VIP Free";
+          deployChip.className = "hud-tag hud-tag-gold";
+        } else if (pendingBot) {
+          heroBadge.textContent = state.hasWebsiteAccess ? "Access: Unlocked" : `${feeFormatted} Access Gate`;
+          heroBadge.className = state.hasWebsiteAccess ? "hud-tag hud-tag-green" : "hud-tag hud-tag-cyan";
+          deployChip.textContent = "Order Active";
+          deployChip.className = "hud-tag hud-tag-gold";
         } else if (state.hasWebsiteAccess) {
           heroBadge.textContent = "Access: Unlocked";
           heroBadge.className = "hud-tag hud-tag-green";
           deployChip.textContent = `${state.credits} Cr Ready`;
+          deployChip.className = "hud-tag hud-tag-green";
         } else {
           heroBadge.textContent = state.accessGateEnabled ? `${feeFormatted} Access Gate` : "Direct Mode";
           heroBadge.className = "hud-tag hud-tag-cyan";
           deployChip.textContent = "Ready";
+          deployChip.className = "hud-tag hud-tag-green";
+        }
+        if (pendingBanner) {
+          if (!state.vipMode && pendingBot) {
+            pendingBanner.textContent = `Order Already Active: ${pendingBot.title} for Guild ${pendingBot.targetId}. Only one order is allowed at a time until Admin confirms it.`;
+            pendingBanner.classList.remove("hidden");
+          } else {
+            pendingBanner.classList.add("hidden");
+          }
+        }
+        if (launchBtn && !botOrderSubmitting) {
+          launchBtn.textContent = (!state.vipMode && pendingBot)
+            ? "Order Already Active"
+            : "Deploy Bot Squad with Credits";
         }
         document.getElementById("access-fee-inline").textContent = feeFormatted;
         document.getElementById("access-fee-amount").textContent = feeFormatted;
         document.getElementById("access-pay-now-btn").textContent = `Pay ${feeFormatted} via UPI QR →`;
-        if (typeof updateCreditCalcPreview === "function") updateCreditCalcPreview();
 
-        // Sync QR and Contact Email
+        // Sync QR and Contact Email (only update src when changed)
         const qrImg = document.getElementById("user-qr-img");
-        if (qrImg && state.customQrDataUrl) qrImg.src = state.customQrDataUrl;
+        const targetQr = state.customQrDataUrl || "assets/payment-qr.png";
+        if (qrImg && qrImg.getAttribute("src") !== targetQr) qrImg.src = targetQr;
         const emailText = document.getElementById("support-email-text");
         const emailLink = document.getElementById("contact-mailto-link");
         const supportEmail = state.supportEmail || "snkgamingpl@gmail.com";
@@ -2547,7 +2870,7 @@
         const tgBadge = document.getElementById("adm-tg-env-badge");
         if (tgBadge) {
           if (adminAlertConfig.telegramEnvConfigured) {
-            tgBadge.textContent = "✓ Token Active (Render Env)";
+            tgBadge.textContent = "✓ Token Active (Server Env)";
             tgBadge.className = "hud-tag hud-tag-green";
           } else if (adminAlertConfig.hasTelegramToken) {
             tgBadge.textContent = "✓ Token Saved";
@@ -2656,7 +2979,7 @@
                   await apiFetch("/api/admin/orders/verify", { method: "POST", admin: true, body: { orderId } });
                   await syncAdminFromServer({ silent: true });
                   await syncUserFromServer({ silent: true });
-                  showToast("Verified & User ke Gmail / phone par sync ho gaya!", "ok");
+                  showToast("Verified & synced with user's account!", "ok");
                   return;
                 } catch (err) {
                   if (err.status === 401) {
@@ -2762,7 +3085,7 @@
           const docH = (document.documentElement && document.documentElement.scrollHeight) || vh;
           // Inside auto-expanding inline html_app WebViews (tall vh or scrollY=0), anchor the floating popup
           // right near the tapped element instead of off-screen.
-          if (vh > 900 || (scrollY === 0 && triggerEl && typeof triggerEl.getBoundingClientRect === "function" && triggerEl.getBoundingClientRect().top > Math.max(240, vh * 0.55))) {
+          if (vh > 1400 || (scrollY === 0 && triggerEl && typeof triggerEl.getBoundingClientRect === "function" && triggerEl.getBoundingClientRect().top > Math.max(240, vh * 0.65))) {
             el.style.alignItems = "flex-start";
             let topPx = 80;
             if (triggerEl && typeof triggerEl.getBoundingClientRect === "function") {
@@ -2786,6 +3109,12 @@
       }
 
       function openPaymentPage(config) {
+        const pendingPay = getPendingPaymentOrder();
+        if (!state.vipMode && pendingPay) {
+          showToast("Order already active — wait for Admin verification", "warn");
+          showPendingLockModal("payment", pendingPay);
+          return;
+        }
         activePayment = { ...config };
         document.getElementById("pay-page-heading").textContent = activePayment.isAccessPass
           ? `One-Time Website Access (${formatAmount(activePayment.unitPriceInr)})`
@@ -2829,9 +3158,27 @@
         });
       });
 
-      // Hero quick jumps & Wallet Buy Credits
-      document.getElementById("jump-credits-btn").addEventListener("click", () => {
-        document.getElementById("credits-section").scrollIntoView({ behavior: "smooth", block: "start" });
+      function openBuyCreditsPopup(triggerEl) {
+        const bal = document.getElementById("modal-wallet-balance");
+        if (bal) bal.textContent = state.credits;
+        const payBanner = document.getElementById("buy-credits-pending-banner");
+        const pendingPay = getPendingPaymentOrder();
+        if (payBanner) {
+          if (!state.vipMode && pendingPay) {
+            payBanner.textContent = `Order Already Active: ${pendingPay.title} (UTR: ${pendingPay.utr}). Please wait for Admin verification before placing another payment.`;
+            payBanner.classList.remove("hidden");
+          } else {
+            payBanner.classList.add("hidden");
+          }
+        }
+        const qrSrc = state.customQrDataUrl || "assets/payment-qr.png";
+        try { const warm = new Image(); warm.src = qrSrc; } catch {}
+        openModal("buy-credits-modal", triggerEl);
+      }
+
+      // Hero quick jumps & Buy Credits Popup
+      document.getElementById("jump-credits-btn").addEventListener("click", e => {
+        openBuyCreditsPopup(e.currentTarget);
       });
       document.getElementById("jump-tiers-btn").addEventListener("click", () => {
         document.getElementById("tiers-section").scrollIntoView({ behavior: "smooth", block: "start" });
@@ -2839,56 +3186,43 @@
       document.getElementById("jump-deploy-btn").addEventListener("click", () => {
         document.getElementById("deploy-section").scrollIntoView({ behavior: "smooth", block: "start" });
       });
-      document.getElementById("hud-credits-btn").addEventListener("click", () => {
-        switchTab("home");
-        document.getElementById("credits-section").scrollIntoView({ behavior: "smooth", block: "start" });
+      document.getElementById("hud-credits-btn").addEventListener("click", e => {
+        openBuyCreditsPopup(e.currentTarget);
       });
 
-      const buyCreditsInputEl = document.getElementById("buy-credits-input");
-      const buyCreditsBtnEl = document.getElementById("buy-credits-btn");
-      const buyCreditsCalcEl = document.getElementById("buy-credits-calc");
+      const modalCustomCreditsInput = document.getElementById("modal-custom-credits-input");
+      const modalCustomCreditsBtn = document.getElementById("modal-custom-credits-btn");
 
-      function updateCreditCalcPreview() {
-        const cr = Math.max(15, Number(buyCreditsInputEl.value) || 60);
-        const rate = Number(state.ratePerBotInr) || 15;
-        const approxBots = Math.floor(cr / rate);
-        buyCreditsBtnEl.textContent = `Buy ${cr} Credits (${formatAmount(cr)}) →`;
-        if (buyCreditsCalcEl) {
-          buyCreditsCalcEl.textContent = `Calculation: ${cr} Credits = ${formatAmount(cr)} • Enough for ~${approxBots} Glory Bots (${rate} Credits / bot)`;
-        }
+      function updateModalCustomBtnLabel() {
+        if (!modalCustomCreditsInput || !modalCustomCreditsBtn) return;
+        const cr = Math.max(15, Math.round(Number(modalCustomCreditsInput.value) || 60));
+        modalCustomCreditsBtn.textContent = `Pay ${formatAmount(cr)} →`;
       }
 
-      document.querySelectorAll("#credit-pack-chips [data-credit-pack]").forEach(chip => {
-        chip.addEventListener("click", () => {
-          document.querySelectorAll("#credit-pack-chips .preset-chip").forEach(c => c.classList.toggle("active", c === chip));
-          buyCreditsInputEl.value = chip.dataset.creditPack || "60";
-          updateCreditCalcPreview();
+      if (modalCustomCreditsInput) {
+        modalCustomCreditsInput.addEventListener("input", updateModalCustomBtnLabel);
+      }
+
+      document.querySelectorAll("#buy-credits-price-list [data-credit-pack]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          const cr = Math.max(15, Number(btn.dataset.creditPack) || 60);
+          closeModal("buy-credits-modal");
+          handleBotAction({ type: "buy-credits", credits: cr }, btn);
         });
       });
-      buyCreditsInputEl.addEventListener("input", () => {
-        document.querySelectorAll("#credit-pack-chips .preset-chip").forEach(c => c.classList.toggle("active", c.dataset.creditPack === String(buyCreditsInputEl.value)));
-        updateCreditCalcPreview();
-      });
-      buyCreditsBtnEl.addEventListener("click", () => {
-        const cr = Math.max(15, Math.round(Number(buyCreditsInputEl.value) || 60));
-        buyCreditsInputEl.value = cr;
-        updateCreditCalcPreview();
-        handleBotAction({ type: "buy-credits", credits: cr }, buyCreditsBtnEl);
-      });
-      updateCreditCalcPreview();
 
-      // Deployment buttons -> spend Credits or top-up shortfall
-      const deployAddBtn = document.getElementById("deploy-add-btn");
-      deployAddBtn.addEventListener("click", () => {
-        const bots = Number(document.getElementById("deploy-bot-select").value) || 4;
-        handleBotAction({
-          type: "buy",
-          title: `${bots} GLORY BOTS`,
-          subtitle: `${bots / 4} Squads • Guild Bot Order`,
-          unitPriceInr: bots * state.ratePerBotInr,
-          botCredits: bots
-        }, deployAddBtn);
-      });
+      if (modalCustomCreditsBtn) {
+        modalCustomCreditsBtn.addEventListener("click", () => {
+          const cr = Math.max(15, Math.round(Number(modalCustomCreditsInput.value) || 60));
+          modalCustomCreditsInput.value = cr;
+          updateModalCustomBtnLabel();
+          closeModal("buy-credits-modal");
+          handleBotAction({ type: "buy-credits", credits: cr }, modalCustomCreditsBtn);
+        });
+      }
+      updateModalCustomBtnLabel();
+
+      // Deployment button -> spend Credits or top-up shortfall
       const deployLaunchBtn = document.getElementById("deploy-launch-btn");
       deployLaunchBtn.addEventListener("click", () => {
         const bots = Number(document.getElementById("deploy-bot-select").value) || 4;
@@ -2991,7 +3325,7 @@
           updateNotifyButton();
           if (perm === "granted") {
             showToast("Phone Notifications enabled!", "ok");
-            notifyPhone("FFGLORY Alerts Active", "Naye orders aur payment verification updates yahan milenge.", "ffglory-welcome");
+            notifyPhone("FFGLORY Alerts Active", "You will receive live order and payment updates here.", "ffglory-welcome");
           } else {
             showToast("Browser notification permission denied/blocked", "warn");
           }
@@ -3008,8 +3342,8 @@
           return {
             ok: false,
             reason: !clean
-              ? "Kripya apna 12-digit UPI UTR number enter karein."
-              : "Kripya apna sahi 12-digit numeric UPI UTR number check karke dobara enter karein."
+              ? "Please enter your 12-digit UPI UTR number."
+              : "Please check and enter a valid 12-digit numeric UPI UTR number."
           };
         }
         return { ok: true };
@@ -3039,7 +3373,7 @@
           refBox.style.borderColor = okStyle ? "rgba(16,185,129,0.35)" : "rgba(245,158,11,0.35)";
         }
         if (subEl) {
-          subEl.textContent = subnote || "Admin verify karte hi aapke Wallet Credits / Order Status live update ho jayenge.";
+          subEl.textContent = subnote || "Wallet Credits and Order Status will update automatically once verified by Admin.";
         }
         if (checkBtn) checkBtn.classList.remove("hidden");
         if (retryBtn) retryBtn.classList.add("hidden");
@@ -3077,10 +3411,12 @@
           if (data.user) {
             state.email = data.user.email || "";
             state.username = data.user.username || "Guild Leader";
+            state.hasPassword = Boolean(data.user.hasPassword);
             state.credits = Number(data.user.credits) || 0;
             state.hasWebsiteAccess = Boolean(data.user.hasWebsiteAccess);
             state.isVerified = Boolean(data.user.isVerified);
             state.isAdmin = Boolean(data.user.isAdmin);
+            markAccountKnown(state.email);
           }
           if (Array.isArray(data.orders)) {
             state.orders = data.orders;
@@ -3095,22 +3431,26 @@
           }
           prevOrderStatuses = new Map(state.orders.map(o => [o.id, o.status]));
 
-          saveState();
-          renderProfile();
-          renderTiersGrid();
-          renderHistory();
-          if (adminUnlocked) renderAdmin();
+          const nextFp = JSON.stringify({ s: data.settings, u: data.user, o: state.orders });
+          if (nextFp !== lastUserFingerprint) {
+            lastUserFingerprint = nextFp;
+            saveState();
+            renderProfile();
+            renderTiersGrid();
+            renderHistory();
+            if (adminUnlocked) renderAdmin();
+          }
 
           if (!prevVerified && state.isVerified) {
             closeModal("utr-error-modal");
             closeModal("access-modal");
-            showToast("🎉 Aap Verify Ho Chuke Hain! Check your Gmail & Dashboard.", "ok");
-            notifyPhone("FFGLORY — Verified!", "Aapka account verify ho chuka hai.", "ffglory-verified");
+            showToast("🎉 Your account is now verified! Check your email & dashboard.", "ok");
+            notifyPhone("FFGLORY — Verified!", "Your account has been verified.", "ffglory-verified");
           }
           if (!prevAccess && state.hasWebsiteAccess) {
             closeModal("utr-error-modal");
             closeModal("access-modal");
-            showToast("🎉 Website Access Unlocked! Ab aap 4–24 Bots add kar sakte hain.", "ok");
+            showToast("🎉 Website Access Unlocked! You can now deploy 4–24 Bots.", "ok");
             const next = pendingBotAction;
             pendingBotAction = null;
             if (next) executeBotAction(next);
@@ -3121,15 +3461,15 @@
               switchTab(lastBrowseTab || "home");
             }
             const diff = state.credits - prevCredits;
-            const msg = diff > 0 ? `Admin verified your payment! +${diff} Credits added!` : "Order verified / confirmed by Admin!";
+            const msg = diff > 0 ? `Wallet updated! +${diff} Credits added!` : "Order confirmed!";
             showToast("✅ " + msg, "ok");
             notifyPhone("FFGLORY — Update!", msg, "ffglory-order-ok");
           } else if (newlyRejected) {
             closeModal("utr-error-modal");
-            showToast("❌ Order rejected by Admin — check History", "warn");
-            notifyPhone("FFGLORY — Order Rejected", "Aapka order Admin ne reject kiya hai. History check karein.", "ffglory-order-rej");
+            showToast("❌ Order rejected — check History", "warn");
+            notifyPhone("FFGLORY — Order Rejected", "Your order was rejected. Check History for details.", "ffglory-order-rej");
           } else if (!silent) {
-            showToast("Synced with Render server", "ok");
+            showToast("Live data synced", "ok");
           }
           return true;
         } catch (err) {
@@ -3214,7 +3554,7 @@
               document.getElementById("adm-stat-utrs").textContent = Number(adminStats.pendingUtRs) || 0;
               document.getElementById("adm-stat-botorders").textContent = Number(adminStats.pendingBotOrders) || 0;
             }
-            if (!silent) showToast("Admin synced with Render server", "ok");
+            if (!silent) showToast("Admin data synced", "ok");
           }
           return true;
         } catch (err) {
@@ -3241,7 +3581,7 @@
       document.getElementById("utr-err-check-btn").addEventListener("click", async () => {
         await syncUserFromServer({ silent: false });
         if (state.orders[0] && state.orders[0].status === "pending") {
-          showToast("Abhi Pending Verification mein hai — Admin Verify ka wait karein", "info");
+          showToast("Still pending verification — please wait for Admin approval", "info");
         }
       });
 
@@ -3256,6 +3596,13 @@
 
       document.getElementById("payment-submit-form").addEventListener("submit", async e => {
         e.preventDefault();
+        if (paymentSubmitting) return;
+        const pendingPay = getPendingPaymentOrder();
+        if (!state.vipMode && pendingPay) {
+          showToast("Order already active — wait for Admin verification", "warn");
+          showPendingLockModal("payment", pendingPay, paySubmitBtn);
+          return;
+        }
         const utr = utrInputEl.value.trim();
 
         const localCheck = validateUtrFormat(utr);
@@ -3277,94 +3624,114 @@
         const totalBots = (Number(activePayment.botsCount) || 0) * activePayment.qty;
         const totalCredits = (Number(activePayment.botCredits) || 0) * activePayment.qty;
 
-        if (isHttpServerMode()) {
-          try {
-            const resp = await apiFetch("/api/orders", {
-              method: "POST",
-              body: {
-                title: orderTitle,
-                serverLabel,
-                qty: activePayment.qty,
-                isAccessPass: Boolean(activePayment.isAccessPass),
-                botCredits: totalCredits,
-                utr,
-                amountDisplay: formatAmount(totalInr),
-                amountInr: totalInr
-              }
-            });
-            serverOnline = true;
-            updateSyncPill(true);
-            utrInputEl.value = "";
-            await syncUserFromServer({ silent: true });
-            if (adminUnlocked) syncAdminFromServer({ silent: true });
-            if (!resp.verified) {
-              showUtrStatusModal({
-                tag: "UTR Submitted",
-                isSuccess: true,
-                title: "Order Received — Pending Verify",
-                enteredUtr: utr,
-                reason: resp.reason || GUILD_DEFAULT_MSG,
-                subnote: activePayment.isAccessPass
-                  ? "Admin verify karte hi aapka Website Access live unlock ho jayega."
-                  : `Admin verify karte hi +${totalCredits} Credits aapke Wallet mein add ho jayenge.`,
-                triggerEl: paySubmitBtn
+        paymentSubmitting = true;
+        paySubmitBtn.disabled = true;
+        paySubmitBtn.textContent = "Submitting UTR...";
+
+        try {
+          if (isHttpServerMode()) {
+            try {
+              const resp = await apiFetch("/api/orders", {
+                method: "POST",
+                body: {
+                  title: orderTitle,
+                  serverLabel,
+                  qty: activePayment.qty,
+                  isAccessPass: Boolean(activePayment.isAccessPass),
+                  botCredits: totalCredits,
+                  utr,
+                  amountDisplay: formatAmount(totalInr),
+                  amountInr: totalInr
+                }
               });
-              return;
-            }
-            if (activePayment.isAccessPass) {
-              const next = pendingBotAction;
-              pendingBotAction = null;
-              if (next) executeBotAction(next);
-              else switchTab("home");
-              return;
-            }
-            switchTab("history");
-            return;
-          } catch (err) {
-            if (err && err.status && err.status >= 400 && err.status < 500) {
-              if (utrInlineErrEl) {
-                utrInlineErrEl.textContent = err.message || "Kripya sahi 12-digit UTR number check karein.";
-                utrInlineErrEl.classList.remove("hidden");
+              serverOnline = true;
+              updateSyncPill(true);
+              utrInputEl.value = "";
+              await syncUserFromServer({ silent: true });
+              if (adminUnlocked) syncAdminFromServer({ silent: true });
+              if (!resp.verified) {
+                showUtrStatusModal({
+                  tag: "UTR Submitted",
+                  isSuccess: true,
+                  title: "Order Received — Pending Verify",
+                  enteredUtr: utr,
+                  reason: resp.reason || GUILD_DEFAULT_MSG,
+                  subnote: activePayment.isAccessPass
+                    ? "Website Access will unlock automatically once verified by Admin."
+                    : `+${totalCredits} Credits will be added to your wallet once verified by Admin.`,
+                  triggerEl: paySubmitBtn
+                });
+                return;
               }
-              utrInputEl.focus();
+              if (activePayment.isAccessPass) {
+                const next = pendingBotAction;
+                pendingBotAction = null;
+                if (next) executeBotAction(next);
+                else switchTab("home");
+                return;
+              }
+              switchTab("history");
               return;
+            } catch (err) {
+              if (err && err.data && err.data.code === "PENDING_PAYMENT_EXISTS") {
+                await syncUserFromServer({ silent: true });
+                if (utrInlineErrEl) {
+                  utrInlineErrEl.textContent = err.message;
+                  utrInlineErrEl.classList.remove("hidden");
+                }
+                showToast("Order already active — wait for Admin verification", "warn");
+                showPendingLockModal("payment", getPendingPaymentOrder(), paySubmitBtn, err.message);
+                return;
+              }
+              if (err && err.status && err.status >= 400 && err.status < 500) {
+                if (utrInlineErrEl) {
+                  utrInlineErrEl.textContent = err.message || "Please check your 12-digit UTR number.";
+                  utrInlineErrEl.classList.remove("hidden");
+                }
+                utrInputEl.focus();
+                return;
+              }
             }
           }
-        }
 
-        // Local preview fallback (offline / html_app)
-        state.orders.unshift({
-          id: "ORD-" + Date.now(),
-          userEmail: state.email,
-          title: orderTitle,
-          targetId: "",
-          serverLabel,
-          botsCount: totalBots,
-          qty: activePayment.qty,
-          utr,
-          amountDisplay: formatAmount(totalInr),
-          status: "pending",
-          isAccessPass: activePayment.isAccessPass,
-          botCredits: totalCredits,
-          credited: false,
-          date: new Date().toLocaleString()
-        });
-        utrInputEl.value = "";
-        saveState();
-        renderProfile();
-        renderAdmin();
-        renderHistory();
-        showUtrStatusModal({
-          tag: "UTR Submitted",
-          isSuccess: true,
-          title: "Order Received — Pending Verify",
-          enteredUtr: utr,
-          reason: GUILD_DEFAULT_MSG,
-          subnote: activePayment.isAccessPass
-            ? "Admin verify karte hi Website Access unlock ho jayega."
-            : `Admin verify karte hi +${totalCredits} Credits wallet mein add ho jayenge.`,
-          triggerEl: paySubmitBtn
-        });
+          // Local preview fallback (offline / html_app)
+          state.orders.unshift({
+            id: "ORD-" + Date.now(),
+            userEmail: state.email,
+            title: orderTitle,
+            targetId: "",
+            serverLabel,
+            botsCount: totalBots,
+            qty: activePayment.qty,
+            utr,
+            amountDisplay: formatAmount(totalInr),
+            status: "pending",
+            isAccessPass: activePayment.isAccessPass,
+            botCredits: totalCredits,
+            credited: false,
+            date: new Date().toLocaleString()
+          });
+          utrInputEl.value = "";
+          saveState();
+          renderProfile();
+          renderAdmin();
+          renderHistory();
+          showUtrStatusModal({
+            tag: "UTR Submitted",
+            isSuccess: true,
+            title: "Order Received — Pending Verify",
+            enteredUtr: utr,
+            reason: GUILD_DEFAULT_MSG,
+            subnote: activePayment.isAccessPass
+              ? "Website Access will unlock once verified by Admin."
+              : `+${totalCredits} Credits will be added to your wallet once verified by Admin.`,
+            triggerEl: paySubmitBtn
+          });
+        } finally {
+          paymentSubmitting = false;
+          paySubmitBtn.disabled = false;
+          paySubmitBtn.textContent = "I Have Paid — Submit UTR";
+        }
       });
 
       // Contact Email copy
@@ -3398,7 +3765,7 @@
         btn.textContent = show ? "Hide" : "Show";
       });
 
-      // First-Load Gmail OTP Login & Logout
+      // Smart Auth: Sign In (Username/Gmail + Password) & Sign Up (Create Password + 1-Time OTP) & Reset
       function showAuthMsg(msg, isOk = false) {
         const box = document.getElementById("auth-msg-box");
         if (!box) return;
@@ -3409,93 +3776,354 @@
         box.classList.remove("hidden");
       }
 
-      document.getElementById("auth-send-form").addEventListener("submit", async e => {
+      function hideAuthMsg() {
+        const box = document.getElementById("auth-msg-box");
+        if (box) box.classList.add("hidden");
+      }
+
+      function setAuthMode(mode) {
+        activeAuthMode = mode;
+        const tabSignin = document.getElementById("auth-tab-signin");
+        const tabSignup = document.getElementById("auth-tab-signup");
+        const tabsBar = document.getElementById("auth-mode-tabs");
+        const pSignin = document.getElementById("auth-panel-signin");
+        const pSignup = document.getElementById("auth-panel-signup");
+        const pReset = document.getElementById("auth-panel-reset");
+        const tag = document.getElementById("auth-gate-tag");
+        const title = document.getElementById("auth-gate-title");
+        const sub = document.getElementById("auth-gate-sub");
+
+        if (tabSignin) tabSignin.classList.toggle("active", mode === "signin");
+        if (tabSignup) tabSignup.classList.toggle("active", mode === "signup");
+        if (tabsBar) tabsBar.classList.toggle("hidden", mode === "reset");
+        if (pSignin) pSignin.classList.toggle("hidden", mode !== "signin");
+        if (pSignup) pSignup.classList.toggle("hidden", mode !== "signup");
+        if (pReset) pReset.classList.toggle("hidden", mode !== "reset");
+
+        if (mode === "signin") {
+          if (tag) tag.textContent = "Sign In · Password Login";
+          if (title) title.innerHTML = 'Sign in to <span class="text-gold-grad">FFGLORY</span>';
+          if (sub) sub.textContent = "Sign in directly with your username or email and password — no OTP required.";
+          const savedId = loadStorageKey(SAVED_ID_KEY);
+          const idEl = document.getElementById("signin-identifier");
+          if (idEl && !idEl.value && savedId) idEl.value = savedId;
+        } else if (mode === "signup") {
+          if (tag) tag.textContent = "Sign Up · New Account";
+          if (title) title.innerHTML = 'Create your <span class="text-gold-grad">FFGLORY</span> Account';
+          if (sub) sub.textContent = "Verify once with an email OTP when creating your account — after that, sign in directly with your username and password.";
+        } else {
+          if (tag) tag.textContent = "Reset / Set Password";
+          if (title) title.innerHTML = 'Reset <span class="text-gold-grad">Password</span>';
+          if (sub) sub.textContent = "Verify the 6-digit OTP sent to your email to set a new password.";
+        }
+        hideAuthMsg();
+      }
+
+      document.querySelectorAll("[data-auth-mode]").forEach(btn => {
+        btn.addEventListener("click", () => setAuthMode(btn.dataset.authMode || "signin"));
+      });
+
+      document.querySelectorAll("[data-toggle-pw]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          const inp = document.getElementById(btn.dataset.togglePw);
+          if (!inp) return;
+          const show = inp.type === "password";
+          inp.type = show ? "text" : "password";
+          btn.textContent = show ? "Hide" : "Show";
+        });
+      });
+
+      function maybeSaveBrowserCredential(idVal, pwVal, nameVal) {
+        try {
+          if (typeof window !== "undefined" && window.PasswordCredential && navigator.credentials && typeof navigator.credentials.store === "function") {
+            const cred = new window.PasswordCredential({ id: idVal, password: pwVal, name: nameVal || idVal });
+            navigator.credentials.store(cred).catch(() => {});
+          }
+        } catch {}
+      }
+
+      function applyLoginSuccess(resp, rememberLogin, usedIdentifier, usedPassword) {
+        saveUserToken(resp.token, rememberLogin);
+        state.email = resp.user.email;
+        state.username = resp.user.username;
+        state.hasPassword = Boolean(resp.user.hasPassword);
+        state.credits = Number(resp.user.credits) || 0;
+        state.hasWebsiteAccess = Boolean(resp.user.hasWebsiteAccess);
+        state.isVerified = Boolean(resp.user.isVerified);
+        state.isAdmin = Boolean(resp.user.isAdmin);
+        markAccountKnown(usedIdentifier || state.email);
+        if (rememberLogin && usedPassword) {
+          maybeSaveBrowserCredential(usedIdentifier || state.username || state.email, usedPassword, state.username);
+        }
+        lastUserFingerprint = "";
+        saveState();
+        hideAuthMsg();
+        applyAuthGateUi();
+        syncUserFromServer({ silent: true });
+        switchTab("home");
+        showToast("✓ Welcome, " + (state.username || state.email), "ok");
+      }
+
+      // Sign In (Username or Gmail + Password, NO OTP)
+      document.getElementById("auth-signin-form").addEventListener("submit", async e => {
         e.preventDefault();
-        const email = document.getElementById("auth-email-input").value.trim().toLowerCase();
-        if (!email || !email.includes("@")) {
-          showAuthMsg("Kripya sahi Gmail address enter karein.");
+        const identifier = document.getElementById("signin-identifier").value.trim();
+        const password = document.getElementById("signin-password").value;
+        const remember = document.getElementById("signin-remember").checked;
+        if (!identifier || !password) {
+          showAuthMsg("Please enter both your username/email and password.");
           return;
         }
         if (isHttpServerMode()) {
+          const btn = document.getElementById("signin-submit-btn");
+          btn.disabled = true;
           try {
-            const btn = document.getElementById("auth-send-otp-btn");
-            btn.disabled = true;
-            const resp = await apiFetch("/api/auth/send-otp", { method: "POST", body: { email } });
+            const resp = await apiFetch("/api/auth/login", {
+              method: "POST",
+              body: { identifier, password }
+            });
             btn.disabled = false;
-            authPendingEmail = email;
-            document.getElementById("auth-otp-target").textContent = email;
-            document.getElementById("auth-send-form").classList.add("hidden");
-            document.getElementById("auth-verify-form").classList.remove("hidden");
-            showAuthMsg(resp.message || "6-digit OTP aapke Gmail par bhej diya gaya hai!", true);
-            document.getElementById("auth-otp-input").focus();
+            document.getElementById("signin-password").value = "";
+            applyLoginSuccess(resp, remember, identifier, password);
             return;
           } catch (err) {
-            document.getElementById("auth-send-otp-btn").disabled = false;
-            showAuthMsg(err.message || "OTP bhejne mein samasya aayi.");
+            btn.disabled = false;
+            if (err && err.data && err.data.code === "PASSWORD_NOT_SET") {
+              setAuthMode("reset");
+              document.getElementById("reset-identifier").value = err.data.email || identifier;
+              showAuthMsg(err.message);
+              return;
+            }
+            showAuthMsg(err.message || "Sign In failed.");
             return;
           }
         }
         // Static preview fallback
-        authPendingEmail = email;
-        document.getElementById("auth-otp-target").textContent = email;
-        document.getElementById("auth-send-form").classList.add("hidden");
-        document.getElementById("auth-verify-form").classList.remove("hidden");
-        showAuthMsg("Static Preview Mode: Koi bhi 6 digits enter karke preview dekhein (Live OTP ke liye Render Web Service chalayein).", true);
+        const emailGuess = identifier.includes("@") ? identifier.toLowerCase() : (identifier.toLowerCase() + "@gmail.com");
+        applyLoginSuccess({
+          token: "preview-tok",
+          user: {
+            email: emailGuess,
+            username: identifier.includes("@") ? identifier.split("@")[0] : identifier,
+            hasPassword: true,
+            credits: state.credits || 0,
+            hasWebsiteAccess: false,
+            isVerified: false,
+            isAdmin: emailGuess === (state.supportEmail || "snkgamingpl@gmail.com").toLowerCase()
+          }
+        }, remember, identifier, password);
       });
 
-      document.getElementById("auth-change-email-btn").addEventListener("click", () => {
-        document.getElementById("auth-verify-form").classList.add("hidden");
-        document.getElementById("auth-send-form").classList.remove("hidden");
-        document.getElementById("auth-msg-box").classList.add("hidden");
-      });
-
-      document.getElementById("auth-verify-form").addEventListener("submit", async e => {
+      // Sign Up Step 1: Username + Gmail + Create Password -> Send 1-Time OTP
+      document.getElementById("auth-signup-form").addEventListener("submit", async e => {
         e.preventDefault();
-        const code = document.getElementById("auth-otp-input").value.trim();
-        const username = document.getElementById("auth-name-input").value.trim();
-        if (!/^\d{6}$/.test(code)) {
-          showAuthMsg("Kripya 6-digit numeric OTP enter karein.");
+        const username = document.getElementById("signup-username").value.trim();
+        const email = document.getElementById("signup-email").value.trim().toLowerCase();
+        const password = document.getElementById("signup-password").value;
+        const confirmPw = document.getElementById("signup-confirm").value;
+
+        if (username.length < 3 || username.includes("@")) {
+          showAuthMsg("Username must be at least 3 characters (without @).");
           return;
         }
+        if (!email || !email.includes("@")) {
+          showAuthMsg("Please enter a valid email address.");
+          return;
+        }
+        if (password.length < 6) {
+          showAuthMsg("Password must be at least 6 characters.");
+          return;
+        }
+        if (password !== confirmPw) {
+          showAuthMsg("Passwords do not match — please recheck.");
+          return;
+        }
+
         if (isHttpServerMode()) {
+          const btn = document.getElementById("signup-send-otp-btn");
+          btn.disabled = true;
           try {
-            const resp = await apiFetch("/api/auth/verify-otp", {
+            const resp = await apiFetch("/api/auth/send-otp", {
               method: "POST",
-              body: { email: authPendingEmail, code, username }
+              body: { mode: "signup", email, username }
             });
-            saveUserToken(resp.token);
-            state.email = resp.user.email;
-            state.username = resp.user.username;
-            state.credits = Number(resp.user.credits) || 0;
-            state.hasWebsiteAccess = Boolean(resp.user.hasWebsiteAccess);
-            state.isVerified = Boolean(resp.user.isVerified);
-            state.isAdmin = Boolean(resp.user.isAdmin);
-            saveState();
-            document.getElementById("auth-msg-box").classList.add("hidden");
-            document.getElementById("auth-otp-input").value = "";
-            applyAuthGateUi();
-            await syncUserFromServer({ silent: true });
-            switchTab("home");
-            showToast("✓ Login Successful: " + state.email, "ok");
+            btn.disabled = false;
+            signupPending = { email, username, password };
+            document.getElementById("signup-otp-target").textContent = email;
+            document.getElementById("auth-signup-form").classList.add("hidden");
+            document.getElementById("auth-signup-otp-form").classList.remove("hidden");
+            showAuthMsg(resp.message || "6-digit OTP sent to your email!", true);
+            document.getElementById("signup-otp-input").focus();
             return;
           } catch (err) {
-            showAuthMsg(err.message || "Galat ya expired OTP.");
+            btn.disabled = false;
+            if (err && err.data && err.data.code === "ACCOUNT_EXISTS") {
+              markAccountKnown(email);
+              setAuthMode("signin");
+              document.getElementById("signin-identifier").value = email;
+              showAuthMsg(err.message);
+              return;
+            }
+            showAuthMsg(err.message || "Failed to send OTP.");
             return;
           }
         }
-        state.email = authPendingEmail;
-        state.username = username || authPendingEmail.split("@")[0];
-        state.isAdmin = (authPendingEmail === (state.supportEmail || "snkgamingpl@gmail.com").toLowerCase());
-        saveState();
-        applyAuthGateUi();
-        renderProfile();
-        renderTiersGrid();
-        renderHistory();
-        switchTab("home");
-        showToast("Preview Logged In: " + state.email, "ok");
+        signupPending = { email, username, password };
+        document.getElementById("signup-otp-target").textContent = email;
+        document.getElementById("auth-signup-form").classList.add("hidden");
+        document.getElementById("auth-signup-otp-form").classList.remove("hidden");
+        showAuthMsg("Preview Mode: Enter any 6 digits to create an account.", true);
       });
 
+      document.getElementById("signup-back-btn").addEventListener("click", () => {
+        document.getElementById("auth-signup-otp-form").classList.add("hidden");
+        document.getElementById("auth-signup-form").classList.remove("hidden");
+        hideAuthMsg();
+      });
+
+      // Sign Up Step 2: Verify 1-time OTP & Create Account
+      document.getElementById("auth-signup-otp-form").addEventListener("submit", async e => {
+        e.preventDefault();
+        const code = document.getElementById("signup-otp-input").value.trim();
+        if (!/^\d{6}$/.test(code)) {
+          showAuthMsg("Please enter a valid 6-digit numeric OTP.");
+          return;
+        }
+        if (isHttpServerMode()) {
+          const btn = document.getElementById("signup-verify-btn");
+          btn.disabled = true;
+          try {
+            const resp = await apiFetch("/api/auth/signup", {
+              method: "POST",
+              body: {
+                email: signupPending.email,
+                username: signupPending.username,
+                password: signupPending.password,
+                code
+              }
+            });
+            btn.disabled = false;
+            document.getElementById("signup-otp-input").value = "";
+            document.getElementById("signup-password").value = "";
+            document.getElementById("signup-confirm").value = "";
+            applyLoginSuccess(resp, true, signupPending.username || signupPending.email, signupPending.password);
+            return;
+          } catch (err) {
+            btn.disabled = false;
+            showAuthMsg(err.message || "Invalid or expired OTP.");
+            return;
+          }
+        }
+        applyLoginSuccess({
+          token: "preview-tok",
+          user: {
+            email: signupPending.email,
+            username: signupPending.username,
+            hasPassword: true,
+            credits: 0,
+            hasWebsiteAccess: false,
+            isVerified: false,
+            isAdmin: signupPending.email === (state.supportEmail || "snkgamingpl@gmail.com").toLowerCase()
+          }
+        }, true, signupPending.username, signupPending.password);
+      });
+
+      // Forgot / Set Password flow
+      document.getElementById("open-reset-btn").addEventListener("click", () => {
+        setAuthMode("reset");
+        const curId = document.getElementById("signin-identifier").value.trim();
+        if (curId) document.getElementById("reset-identifier").value = curId;
+      });
+      document.getElementById("reset-cancel-btn").addEventListener("click", () => setAuthMode("signin"));
+      document.getElementById("reset-back-btn").addEventListener("click", () => {
+        document.getElementById("auth-reset-confirm-form").classList.add("hidden");
+        document.getElementById("auth-reset-send-form").classList.remove("hidden");
+        hideAuthMsg();
+      });
+
+      document.getElementById("auth-reset-send-form").addEventListener("submit", async e => {
+        e.preventDefault();
+        const identifier = document.getElementById("reset-identifier").value.trim();
+        if (!identifier) {
+          showAuthMsg("Please enter your registered username or email.");
+          return;
+        }
+        if (isHttpServerMode()) {
+          const btn = document.getElementById("reset-send-otp-btn");
+          btn.disabled = true;
+          try {
+            const resp = await apiFetch("/api/auth/send-otp", {
+              method: "POST",
+              body: { mode: "reset", identifier }
+            });
+            btn.disabled = false;
+            resetPendingIdentifier = resp.email || identifier;
+            document.getElementById("reset-otp-target").textContent = resetPendingIdentifier;
+            document.getElementById("auth-reset-send-form").classList.add("hidden");
+            document.getElementById("auth-reset-confirm-form").classList.remove("hidden");
+            showAuthMsg(resp.message || "Reset OTP sent to your email!", true);
+            document.getElementById("reset-otp-input").focus();
+            return;
+          } catch (err) {
+            btn.disabled = false;
+            showAuthMsg(err.message || "Failed to send reset OTP.");
+            return;
+          }
+        }
+        resetPendingIdentifier = identifier;
+        document.getElementById("reset-otp-target").textContent = identifier;
+        document.getElementById("auth-reset-send-form").classList.add("hidden");
+        document.getElementById("auth-reset-confirm-form").classList.remove("hidden");
+        showAuthMsg("Preview Mode: Enter any 6 digits and a new password.", true);
+      });
+
+      document.getElementById("auth-reset-confirm-form").addEventListener("submit", async e => {
+        e.preventDefault();
+        const code = document.getElementById("reset-otp-input").value.trim();
+        const newPassword = document.getElementById("reset-new-password").value;
+        const confirmPw = document.getElementById("reset-confirm-password").value;
+        if (!/^\d{6}$/.test(code)) {
+          showAuthMsg("Please enter a 6-digit numeric OTP.");
+          return;
+        }
+        if (newPassword.length < 6) {
+          showAuthMsg("New password must be at least 6 characters.");
+          return;
+        }
+        if (newPassword !== confirmPw) {
+          showAuthMsg("Passwords do not match.");
+          return;
+        }
+        if (isHttpServerMode()) {
+          const btn = document.getElementById("reset-confirm-btn");
+          btn.disabled = true;
+          try {
+            const resp = await apiFetch("/api/auth/reset-password", {
+              method: "POST",
+              body: { identifier: resetPendingIdentifier, code, newPassword }
+            });
+            btn.disabled = false;
+            document.getElementById("reset-otp-input").value = "";
+            document.getElementById("reset-new-password").value = "";
+            document.getElementById("reset-confirm-password").value = "";
+            document.getElementById("auth-reset-confirm-form").classList.add("hidden");
+            document.getElementById("auth-reset-send-form").classList.remove("hidden");
+            applyLoginSuccess(resp, true, resp.user.username || resp.user.email, newPassword);
+            return;
+          } catch (err) {
+            btn.disabled = false;
+            showAuthMsg(err.message || "Password reset failed.");
+            return;
+          }
+        }
+        setAuthMode("signin");
+        showAuthMsg("Password reset (Preview)", true);
+      });
+
+      setAuthMode(activeAuthMode);
+
       async function doLogout() {
+        const lastLoginId = state.username && state.username !== "Guild Leader" ? state.username : state.email;
         if (isHttpServerMode() && userToken) {
           try { await apiFetch("/api/auth/logout", { method: "POST", body: {} }); } catch {}
         }
@@ -3504,12 +4132,19 @@
         adminUnlocked = false;
         state = { ...defaultState };
         prevOrderStatuses = new Map();
+        lastUserFingerprint = "";
         lastAdminFingerprint = "";
         saveState();
         closeModal("settings-modal");
-        document.getElementById("auth-verify-form").classList.add("hidden");
-        document.getElementById("auth-send-form").classList.remove("hidden");
-        document.getElementById("auth-msg-box").classList.add("hidden");
+        document.getElementById("auth-signup-otp-form").classList.add("hidden");
+        document.getElementById("auth-signup-form").classList.remove("hidden");
+        document.getElementById("auth-reset-confirm-form").classList.add("hidden");
+        document.getElementById("auth-reset-send-form").classList.remove("hidden");
+        setAuthMode(loadStorageKey(HAS_ACCOUNT_KEY) === "1" ? "signin" : "signup");
+        if (lastLoginId) {
+          const idEl = document.getElementById("signin-identifier");
+          if (idEl) idEl.value = lastLoginId;
+        }
         applyAuthGateUi();
         showToast("Logged out safely", "info");
       }
@@ -3565,7 +4200,7 @@
             await apiFetch("/api/admin/settings", { method: "POST", admin: true, body: { vipMode: nextVip } });
             await syncUserFromServer({ silent: true });
             await syncAdminFromServer({ silent: true });
-            showToast(state.vipMode ? "★ VIP Free Mode ON — Sab Users Free!" : "VIP Free Mode Disabled", state.vipMode ? "ok" : "info");
+            showToast(state.vipMode ? "★ VIP Free Mode ON — All Users Free!" : "VIP Free Mode Disabled", state.vipMode ? "ok" : "info");
             return;
           } catch (err) {
             showToast(err.message || "Update failed", "warn");
@@ -3605,15 +4240,15 @@
       async function manageSelectedUser(payload, okMsg) {
         const targetEmail = document.getElementById("adm-lookup-email-input").value.trim().toLowerCase();
         if (!targetEmail || !targetEmail.includes("@")) {
-          showToast("Pehle User Gmail enter ya select karein", "warn");
+          showToast("Please enter or select a user email first", "warn");
           return;
         }
         if (!serverOnline || !adminToken) {
-          showToast("Live server par Admin login zaroori hai", "warn");
+          showToast("Admin login on live server is required", "warn");
           return;
         }
         try {
-          await apiFetch("/api/admin/users/manage", {
+          const resp = await apiFetch("/api/admin/users/manage", {
             method: "POST",
             admin: true,
             body: { email: targetEmail, ...payload }
@@ -3621,7 +4256,13 @@
           await syncAdminFromServer({ silent: true });
           await syncUserFromServer({ silent: true });
           renderSelectedUserCard(targetEmail);
-          showToast(okMsg, "ok");
+          if (resp && resp.emailSent === true) {
+            showToast(`${okMsg} Email sent!`, "ok");
+          } else if (resp && resp.emailSent === false) {
+            showToast(`${okMsg} (Email failed: ${resp.emailDetail || "Check Email Settings"})`, "warn");
+          } else {
+            showToast(okMsg, "ok");
+          }
         } catch (err) {
           showToast(err.message || "User update failed", "warn");
         }
@@ -3675,13 +4316,13 @@
           await navigator.clipboard.writeText(code);
           showToast("Google Apps Script code copied!", "ok");
         } catch {
-          showToast("Code manually select karke copy karein", "info");
+          showToast("Please select and copy the code manually", "info");
         }
       });
 
       document.getElementById("adm-email-test-btn").addEventListener("click", async () => {
         if (!serverOnline || !adminToken) {
-          showToast("Deploy & login on Render Web Service first to test email", "warn");
+          showToast("Admin login on live server is required", "warn");
           return;
         }
         try {
@@ -3761,7 +4402,7 @@
 
       document.getElementById("adm-tg-detect-btn").addEventListener("click", async () => {
         if (!serverOnline || !adminToken) {
-          showToast("Deploy & login on Render Web Service first to auto-detect Chat ID", "warn");
+          showToast("Admin login on live server is required", "warn");
           return;
         }
         const rawTok = document.getElementById("adm-tg-token-input").value.trim();
@@ -3781,7 +4422,7 @@
 
       document.getElementById("adm-tg-test-btn").addEventListener("click", async () => {
         if (!serverOnline || !adminToken) {
-          showToast("Deploy & login on Render Web Service first to send test alert", "warn");
+          showToast("Admin login on live server is required", "warn");
           return;
         }
         try {
@@ -3812,24 +4453,48 @@
 
       // Settings modal
       const openSettingsBtn = document.getElementById("open-settings-btn");
-      openSettingsBtn.addEventListener("click", () => openModal("settings-modal", openSettingsBtn));
+      openSettingsBtn.addEventListener("click", () => {
+        document.getElementById("settings-current-pw-input").value = "";
+        document.getElementById("settings-new-pw-input").value = "";
+        openModal("settings-modal", openSettingsBtn);
+      });
       document.getElementById("settings-save-btn").addEventListener("click", async () => {
-        state.username = document.getElementById("settings-name-input").value.trim() || "Guild Leader";
-        if (serverOnline && userToken) {
-          try { await apiFetch("/api/client/profile", { method: "POST", body: { username: state.username } }); } catch {}
+        const nextName = document.getElementById("settings-name-input").value.trim() || state.username || "Guild Leader";
+        const curPw = document.getElementById("settings-current-pw-input").value;
+        const newPw = document.getElementById("settings-new-pw-input").value;
+        if (newPw && newPw.length < 6) {
+          showToast("New password must be at least 6 characters", "warn");
+          return;
         }
+        if (serverOnline && userToken) {
+          try {
+            const resp = await apiFetch("/api/client/profile", {
+              method: "POST",
+              body: { username: nextName, currentPassword: curPw, newPassword: newPw }
+            });
+            state.username = (resp.user && resp.user.username) || resp.username || nextName;
+            if (resp.user) state.hasPassword = Boolean(resp.user.hasPassword);
+          } catch (err) {
+            showToast((err && err.message) || "Profile update failed", "warn");
+            return;
+          }
+        } else {
+          state.username = nextName;
+        }
+        document.getElementById("settings-current-pw-input").value = "";
+        document.getElementById("settings-new-pw-input").value = "";
         saveState();
         renderProfile();
         closeModal("settings-modal");
-        showToast("Profile updated", "ok");
+        showToast(newPw ? "Profile & Password updated" : "Profile updated", "ok");
       });
       document.getElementById("settings-logout-btn").addEventListener("click", doLogout);
 
-      // iOS Flagship Ripple Click Feedback
+      // Fast Touch Ripple Feedback
       if (typeof document.addEventListener === "function") {
         document.addEventListener("pointerdown", e => {
           const target = e.target && e.target.closest
-            ? e.target.closest(".btn, .tier-card, .cmd-tab, .preset-chip, .hud-chip, .filter-pill, .icon-btn, .step-btn")
+            ? e.target.closest(".btn, .tier-card, .credit-price-row, .cmd-tab, .auth-tab, .preset-chip, .hud-chip, .filter-pill, .icon-btn, .step-btn")
             : null;
           if (!target || target.disabled) return;
           const rect = target.getBoundingClientRect();
@@ -3844,7 +4509,7 @@
           rip.style.left = x + "px";
           rip.style.top = y + "px";
           target.appendChild(rip);
-          setTimeout(() => rip.remove(), 560);
+          setTimeout(() => rip.remove(), 500);
         }, { passive: true });
       }
 
@@ -3869,9 +4534,10 @@
         if (adminUnlocked) syncAdminFromServer({ silent: true });
         if (typeof setInterval === "function") {
           setInterval(() => {
+            if (typeof document !== "undefined" && document.visibilityState === "hidden") return;
             syncUserFromServer({ silent: true });
             if (adminUnlocked) syncAdminFromServer({ silent: true });
-          }, 2000);
+          }, 5000);
         }
         if (typeof document.addEventListener === "function") {
           document.addEventListener("visibilitychange", () => {
