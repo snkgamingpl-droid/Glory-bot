@@ -2,16 +2,19 @@
 
 from __future__ import annotations
 
+import base64
 import gzip
 import hashlib
 import hmac
 import html as html_lib
+import http.client
 import json
 import os
 import re
 import secrets
 import smtplib
 import sqlite3
+import ssl
 import threading
 import time
 from datetime import datetime, timezone
@@ -33,9 +36,222 @@ ALLOWED_BOT_COUNTS = {4, 8, 12, 16, 20, 24}
 DEFAULT_ADMIN_EMAIL = "snkgamingpl@gmail.com"
 OTP_TTL_SECONDS = 600
 
+
+def normalize_turso_url(raw: str) -> str:
+    val = (raw or "").strip().strip('"').strip("'")
+    if not val:
+        return ""
+    if val.startswith("libsql://"):
+        val = "https://" + val[len("libsql://"):]
+    val = val.rstrip("/")
+    if val.endswith("/v2/pipeline"):
+        val = val[: -len("/v2/pipeline")]
+    elif val.endswith("/v3/pipeline"):
+        val = val[: -len("/v3/pipeline")]
+    if val.startswith(("https://", "http://127.0.0.1", "http://localhost")):
+        return val.rstrip("/")
+    return ""
+
+
+TURSO_DATABASE_URL = normalize_turso_url(os.environ.get("TURSO_DATABASE_URL", ""))
+TURSO_AUTH_TOKEN = (os.environ.get("TURSO_AUTH_TOKEN", "") or "").strip().strip('"').strip("'")
+DB_IS_TURSO = bool(TURSO_DATABASE_URL and TURSO_AUTH_TOKEN)
+
+
+class _TursoRow:
+    """sqlite3.Row-compatible mapping and sequence row wrapper for Turso HTTP results."""
+
+    def __init__(self, cols: list[str], values: list) -> None:
+        self._cols = tuple(cols)
+        self._vals = tuple(values)
+        self._map = {col: val for col, val in zip(self._cols, self._vals)}
+
+    def keys(self) -> list[str]:
+        return list(self._cols)
+
+    def __getitem__(self, key):
+        if isinstance(key, (int, slice)):
+            return self._vals[key]
+        return self._map[key]
+
+    def __iter__(self):
+        return iter(self._vals)
+
+    def __len__(self) -> int:
+        return len(self._vals)
+
+    def __contains__(self, key: object) -> bool:
+        return key in self._map
+
+
+def _encode_turso_arg(val) -> dict:
+    if val is None:
+        return {"type": "null"}
+    if isinstance(val, bool):
+        return {"type": "integer", "value": "1" if val else "0"}
+    if isinstance(val, int):
+        return {"type": "integer", "value": str(val)}
+    if isinstance(val, float):
+        return {"type": "float", "value": val}
+    if isinstance(val, (bytes, bytearray, memoryview)):
+        return {"type": "blob", "base64": base64.b64encode(bytes(val)).decode("ascii")}
+    return {"type": "text", "value": str(val)}
+
+
+def _decode_turso_cell(cell: dict):
+    ctype = (cell or {}).get("type", "null")
+    if ctype == "null":
+        return None
+    if ctype == "integer":
+        return int(cell["value"])
+    if ctype == "float":
+        return float(cell["value"])
+    if ctype == "blob":
+        return base64.b64decode(cell.get("base64") or "")
+    return str(cell.get("value") if cell.get("value") is not None else "")
+
+
+class _TursoCursor:
+    def __init__(self, conn: "_TursoConnection") -> None:
+        self._conn = conn
+        self._rows: list[_TursoRow] = []
+        self._idx = 0
+        self.rowcount = -1
+
+    def execute(self, sql: str, params=()) -> "_TursoCursor":
+        self._rows, self.rowcount = self._conn._execute_sql(sql, params)
+        self._idx = 0
+        return self
+
+    def fetchone(self) -> _TursoRow | None:
+        if self._idx >= len(self._rows):
+            return None
+        row = self._rows[self._idx]
+        self._idx += 1
+        return row
+
+    def fetchall(self) -> list[_TursoRow]:
+        rest = self._rows[self._idx :]
+        self._idx = len(self._rows)
+        return rest
+
+
+class _TursoConnection:
+    """Persistent keep-alive Turso Hrana v2 HTTP client mirroring sqlite3.Connection."""
+
+    def __init__(self, base_url: str, auth_token: str) -> None:
+        parsed = urlparse(base_url)
+        self._scheme = parsed.scheme
+        self._host = parsed.hostname or ""
+        self._port = parsed.port or (443 if self._scheme == "https" else 80)
+        self._base_path = parsed.path.rstrip("/")
+        self._pipeline_path = f"{self._base_path}/v2/pipeline"
+        self._auth_header = f"Bearer {auth_token}"
+        self._ssl_ctx = ssl.create_default_context() if self._scheme == "https" else None
+        self._http_conn: http.client.HTTPConnection | None = None
+        self._io_lock = threading.Lock()
+
+    def cursor(self) -> _TursoCursor:
+        return _TursoCursor(self)
+
+    def execute(self, sql: str, params=()) -> _TursoCursor:
+        return self.cursor().execute(sql, params)
+
+    def commit(self) -> None:
+        # Turso /v2/pipeline auto-commits each executed statement cleanly.
+        return None
+
+    def _get_http_conn(self) -> http.client.HTTPConnection:
+        if self._http_conn is None:
+            if self._scheme == "https":
+                self._http_conn = http.client.HTTPSConnection(
+                    self._host,
+                    self._port,
+                    timeout=12,
+                    context=self._ssl_ctx,
+                )
+            else:
+                self._http_conn = http.client.HTTPConnection(
+                    self._host,
+                    self._port,
+                    timeout=12,
+                )
+        return self._http_conn
+
+    def _drop_http_conn(self) -> None:
+        if self._http_conn is not None:
+            try:
+                self._http_conn.close()
+            except Exception:
+                pass
+            self._http_conn = None
+
+    def _post_pipeline(self, payload_bytes: bytes) -> dict:
+        headers = {
+            "Authorization": self._auth_header,
+            "Content-Type": "application/json",
+            "Connection": "keep-alive",
+        }
+        with self._io_lock:
+            last_exc: Exception | None = None
+            for attempt in range(2):
+                conn = self._get_http_conn()
+                try:
+                    conn.request("POST", self._pipeline_path, body=payload_bytes, headers=headers)
+                    resp = conn.getresponse()
+                    raw = resp.read()
+                    if resp.status >= 400:
+                        msg = raw.decode("utf-8", errors="ignore")[:300]
+                        if resp.status >= 500 and attempt == 0:
+                            self._drop_http_conn()
+                            continue
+                        raise RuntimeError(f"Turso HTTP {resp.status}: {msg}")
+                    return json.loads(raw.decode("utf-8"))
+                except (http.client.HTTPException, OSError, TimeoutError) as exc:
+                    last_exc = exc
+                    self._drop_http_conn()
+                    if attempt == 0:
+                        continue
+                    raise RuntimeError(f"Turso connection error: {exc}") from exc
+            raise RuntimeError(f"Turso request failed: {last_exc}")
+
+    def _execute_sql(self, sql: str, params=()) -> tuple[list[_TursoRow], int]:
+        args = [_encode_turso_arg(p) for p in (params or ())]
+        payload = json.dumps({
+            "baton": None,
+            "requests": [
+                {"type": "execute", "stmt": {"sql": sql, "args": args}},
+                {"type": "close"},
+            ],
+        }).encode("utf-8")
+        data = self._post_pipeline(payload)
+        results = data.get("results") or []
+        if not results:
+            raise RuntimeError("Turso returned empty pipeline results")
+        first = results[0]
+        if first.get("type") == "error":
+            err_msg = (first.get("error") or {}).get("message") or "Turso SQL error"
+            raise RuntimeError(err_msg)
+        result = ((first.get("response") or {}).get("result")) or {}
+        cols = [str(c.get("name") or "") for c in (result.get("cols") or [])]
+        rows = [
+            _TursoRow(cols, [_decode_turso_cell(cell) for cell in row])
+            for row in (result.get("rows") or [])
+        ]
+        affected = int(result.get("affected_row_count") or 0)
+        return rows, affected
+
+
+def open_database_connection():
+    if DB_IS_TURSO:
+        return _TursoConnection(TURSO_DATABASE_URL, TURSO_AUTH_TOKEN)
+    conn = sqlite3.connect(str(DB_PATH), check_same_thread=False, timeout=15)
+    conn.row_factory = sqlite3.Row
+    return conn
+
+
 DB_LOCK = threading.Lock()
-CONN = sqlite3.connect(str(DB_PATH), check_same_thread=False, timeout=15)
-CONN.row_factory = sqlite3.Row
+CONN = open_database_connection()
 
 
 def utc_now_iso() -> str:
@@ -116,8 +332,9 @@ def _ensure_columns(cur: sqlite3.Cursor, table: str, cols: list[tuple[str, str]]
 def init_db() -> None:
     with DB_LOCK:
         cur = CONN.cursor()
-        cur.execute("PRAGMA journal_mode=WAL;")
-        cur.execute("PRAGMA synchronous=NORMAL;")
+        if not DB_IS_TURSO:
+            cur.execute("PRAGMA journal_mode=WAL;")
+            cur.execute("PRAGMA synchronous=NORMAL;")
 
         cur.execute(
             """
@@ -248,10 +465,14 @@ def init_db() -> None:
         CONN.commit()
 
 
+def _clean_env_or_db(val: str) -> str:
+    return (val or "").strip().strip('"').strip("'")
+
+
 def effective_alert_config(row: sqlite3.Row) -> tuple[str, str, str]:
-    ntfy_topic = (row["ntfy_topic"] or os.environ.get("NTFY_TOPIC", "")).strip()
-    tg_token = (row["telegram_bot_token"] or os.environ.get("TELEGRAM_BOT_TOKEN", "")).strip()
-    tg_chat = (row["telegram_chat_id"] or os.environ.get("TELEGRAM_CHAT_ID", "")).strip()
+    ntfy_topic = _clean_env_or_db(os.environ.get("NTFY_TOPIC", "") or row["ntfy_topic"])
+    tg_token = _clean_env_or_db(os.environ.get("TELEGRAM_BOT_TOKEN", "") or row["telegram_bot_token"])
+    tg_chat = _clean_env_or_db(os.environ.get("TELEGRAM_CHAT_ID", "") or row["telegram_chat_id"])
     return ntfy_topic, tg_token, tg_chat
 
 
@@ -268,13 +489,13 @@ def normalize_gas_url(raw: str) -> str:
 
 
 def effective_email_config(row: sqlite3.Row) -> dict[str, str]:
-    raw_gas = row["gmail_webhook_url"] or os.environ.get("GMAIL_WEBHOOK_URL", "")
+    raw_gas = os.environ.get("GMAIL_WEBHOOK_URL", "") or row["gmail_webhook_url"]
     return {
         "fromEmail": normalize_email(row["support_email"] or os.environ.get("SUPPORT_EMAIL", DEFAULT_ADMIN_EMAIL)) or DEFAULT_ADMIN_EMAIL,
         "adminEmail": normalize_email(row["admin_email"] or os.environ.get("ADMIN_EMAIL", DEFAULT_ADMIN_EMAIL)) or DEFAULT_ADMIN_EMAIL,
-        "gasUrl": normalize_gas_url(raw_gas),
-        "brevoKey": (row["brevo_api_key"] or os.environ.get("BREVO_API_KEY", "")).strip(),
-        "smtpPass": (row["gmail_app_password"] or os.environ.get("GMAIL_APP_PASSWORD", "")).strip(),
+        "gasUrl": normalize_gas_url(_clean_env_or_db(raw_gas)),
+        "brevoKey": _clean_env_or_db(os.environ.get("BREVO_API_KEY", "") or row["brevo_api_key"]),
+        "smtpPass": _clean_env_or_db(os.environ.get("GMAIL_APP_PASSWORD", "") or row["gmail_app_password"]),
     }
 
 
@@ -293,17 +514,21 @@ def serialize_admin_settings(row: sqlite3.Row) -> dict:
     base = serialize_settings(row)
     ntfy_topic, tg_token, tg_chat = effective_alert_config(row)
     ec = effective_email_config(row)
-    base["ntfyTopic"] = ntfy_topic
-    base["telegramBotToken"] = row["telegram_bot_token"]
-    base["telegramChatId"] = tg_chat
-    base["telegramEnvConfigured"] = bool(os.environ.get("TELEGRAM_BOT_TOKEN", "").strip())
+    has_tg_chat = bool(_parse_chat_ids(tg_chat))
+    base["telegramEnvConfigured"] = bool(
+        _clean_env_or_db(os.environ.get("TELEGRAM_BOT_TOKEN", ""))
+        and _parse_chat_ids(_clean_env_or_db(os.environ.get("TELEGRAM_CHAT_ID", "")))
+    )
     base["hasTelegramToken"] = bool(tg_token)
-    base["gmailWebhookUrl"] = row["gmail_webhook_url"]
+    base["hasTelegramChatId"] = has_tg_chat
+    base["telegramConfigured"] = bool(tg_token and has_tg_chat)
     base["gmailWebhookConfigured"] = bool(ec["gasUrl"])
     base["brevoConfigured"] = bool(ec["brevoKey"])
     base["smtpConfigured"] = bool(ec["smtpPass"])
     base["emailConfigured"] = bool(ec["gasUrl"] or ec["brevoKey"] or ec["smtpPass"])
     base["adminEmail"] = ec["adminEmail"]
+    base["dbBackend"] = "turso" if DB_IS_TURSO else "local-sqlite"
+    base["dbPersistent"] = DB_IS_TURSO
     return base
 
 
@@ -624,9 +849,24 @@ def send_admin_background_alert(order_data: dict, s_row: sqlite3.Row, stats: dic
             except Exception:
                 pass
         if tg_token and tg_chat:
-            send_telegram_text(tg_token, tg_chat, f"🔔 FFGLORY New Update\n\n{msg}")
+            ok_tg, tg_info = send_telegram_text(tg_token, tg_chat, f"🔔 FFGLORY New Update\n\n{msg}")
+            if not ok_tg:
+                print(f"[TELEGRAM WARN] {tg_info}")
 
     threading.Thread(target=_dispatch, daemon=True).start()
+
+
+def send_telegram_event_async(s_row: sqlite3.Row, text: str) -> None:
+    _, tg_token, tg_chat = effective_alert_config(s_row)
+    if not (tg_token and tg_chat):
+        return
+
+    def _run() -> None:
+        ok_tg, tg_info = send_telegram_text(tg_token, tg_chat, text)
+        if not ok_tg:
+            print(f"[TELEGRAM WARN] {tg_info}")
+
+    threading.Thread(target=_run, daemon=True).start()
 
 
 class DashboardHandler(BaseHTTPRequestHandler):
@@ -733,7 +973,14 @@ class DashboardHandler(BaseHTTPRequestHandler):
         path = parsed.path
 
         if path == "/healthz":
-            self.send_json(HTTPStatus.OK, {"ok": True, "service": "ffglory-dashboard"})
+            self.send_json(
+                HTTPStatus.OK,
+                {
+                    "ok": True,
+                    "service": "ffglory-dashboard",
+                    "db": "turso" if DB_IS_TURSO else "local-sqlite",
+                },
+            )
             return
 
         if path in ("/", "/dashboard", "/index.html"):
@@ -1132,7 +1379,7 @@ class DashboardHandler(BaseHTTPRequestHandler):
 
         with DB_LOCK:
             cur = CONN.cursor()
-            s_row = cur.execute("SELECT admin_email FROM settings WHERE id = 1").fetchone()
+            s_row = cur.execute("SELECT * FROM settings WHERE id = 1").fetchone()
             existing = cur.execute("SELECT * FROM users WHERE email = ?", (email,)).fetchone()
             if existing is not None and existing["password_hash"]:
                 self.send_json(HTTPStatus.CONFLICT, {"ok": False, "code": "ACCOUNT_EXISTS", "error": "An account already exists with this email. Please Sign In."})
@@ -1177,7 +1424,12 @@ class DashboardHandler(BaseHTTPRequestHandler):
             cur.execute("INSERT INTO user_sessions (token, email, created_at) VALUES (?, ?, ?)", (tok, email, now))
             CONN.commit()
             u_row = cur.execute("SELECT * FROM users WHERE email = ?", (email,)).fetchone()
+            total_users = int(cur.execute("SELECT COUNT(*) AS cnt FROM users").fetchone()["cnt"])
 
+        send_telegram_event_async(
+            s_row,
+            f"👤 FFGLORY New Account\n\nUsername: {clean_name}\nEmail: {email}\nTotal Users: {total_users}",
+        )
         self.send_json(HTTPStatus.OK, {"ok": True, "token": tok, "user": serialize_user(u_row)})
 
     def _handle_login(self, body: dict) -> None:
@@ -1691,10 +1943,10 @@ class DashboardHandler(BaseHTTPRequestHandler):
             ntfy_topic = re.sub(r"[^A-Za-z0-9_-]", "", str(raw_ntfy).strip())[:64] if raw_ntfy is not None else s_row["ntfy_topic"]
 
             raw_tg_token = body.get("telegramBotToken")
-            tg_token = str(raw_tg_token).strip()[:80] if raw_tg_token is not None else s_row["telegram_bot_token"]
+            tg_token = _clean_env_or_db(str(raw_tg_token))[:80] if raw_tg_token is not None else s_row["telegram_bot_token"]
 
             raw_tg_chat = body.get("telegramChatId")
-            tg_chat = str(raw_tg_chat).strip()[:64] if raw_tg_chat is not None else s_row["telegram_chat_id"]
+            tg_chat = _clean_env_or_db(str(raw_tg_chat))[:64] if raw_tg_chat is not None else s_row["telegram_chat_id"]
 
             raw_gas = body.get("gmailWebhookUrl")
             gas_url = normalize_gas_url(str(raw_gas)[:300]) if raw_gas is not None else s_row["gmail_webhook_url"]
@@ -1870,7 +2122,7 @@ def run() -> None:
     init_db()
     port = int(os.environ.get("PORT", "8000"))
     server = ThreadingHTTPServer(("0.0.0.0", port), DashboardHandler)
-    print(f"FFGLORY server listening on 0.0.0.0:{port} (db: {DB_PATH})")
+    print(f"FFGLORY server listening on 0.0.0.0:{port} (db: {'turso' if DB_IS_TURSO else DB_PATH})")
     server.serve_forever()
 
 

@@ -1655,6 +1655,7 @@
           </div>
           <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
             <span class="hud-tag hud-tag-cyan" id="admin-sync-badge">Checking Server...</span>
+            <span class="hud-tag hud-tag-gold" id="admin-db-badge">DB: Checking...</span>
             <button type="button" class="btn btn-ghost" id="admin-refresh-btn" style="height:34px;padding:0 12px;font-size:12px;">↻ Sync Now</button>
             <button type="button" class="btn btn-ghost" id="admin-lock-btn" style="height:34px;padding:0 12px;font-size:12px;">Lock Admin</button>
           </div>
@@ -1800,39 +1801,18 @@
               <label class="field-label" for="adm-qr-file">Upload New UPI QR (Optional)</label>
               <input id="adm-qr-file" type="file" accept="image/*" class="input-box" style="padding-top:9px;" />
 
-              <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:4px;">
-                <span class="field-label" style="margin:0;">Gmail Email Sender (Google Apps Script)</span>
-                <span class="hud-tag hud-tag-gold" id="adm-email-env-badge" style="font-size:10px;">Not Configured</span>
-              </div>
-              <input id="adm-gas-url-input" type="url" autocomplete="off" class="input-box font-mono" style="margin-top:6px;" placeholder="https://script.google.com/macros/s/.../exec" />
-              <div style="display:flex;gap:8px;margin:-4px 0 12px;">
-                <button type="button" class="btn btn-ghost" id="adm-gas-guide-btn" style="flex:1;height:34px;font-size:11px;">📄 Script Code &amp; Steps</button>
-                <button type="button" class="btn btn-gold" id="adm-email-test-btn" style="flex:1;height:34px;font-size:11px;">📧 Test Email</button>
-              </div>
-
-              <label class="field-label" for="adm-brevo-input">Brevo API Key (Optional Backup)</label>
-              <input id="adm-brevo-input" type="password" autocomplete="off" class="input-box font-mono" placeholder="Leave blank if using Google Apps Script" />
-
-              <label class="field-label" for="adm-ntfy-input">Closed-Phone Push Topic (ntfy.sh — Optional)</label>
-              <input id="adm-ntfy-input" type="text" autocomplete="off" class="input-box font-mono" placeholder="e.g. ffglory-orders-99" />
-
-              <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:4px;">
-                <span class="field-label" style="margin:0;">Telegram Alerts (@Slashyooret_bot)</span>
-                <span class="hud-tag hud-tag-cyan" id="adm-tg-env-badge" style="font-size:10px;">Optional</span>
-              </div>
-              <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:6px;">
-                <div>
-                  <label class="field-label" for="adm-tg-token-input">Telegram Bot Token (Opt)</label>
-                  <input id="adm-tg-token-input" type="text" autocomplete="off" class="input-box font-mono" placeholder="Or set TELEGRAM_BOT_TOKEN in Env" />
+              <div style="margin:6px 0 12px;padding:10px 12px;border-radius:12px;background:rgba(255,255,255,0.03);border:1px solid var(--border-subtle);">
+                <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;margin-bottom:8px;">
+                  <span class="field-label" style="margin:0;">Server Alerts &amp; Email Check</span>
+                  <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                    <span class="hud-tag hud-tag-gold" id="adm-email-env-badge" style="font-size:10px;">Email: Env</span>
+                    <span class="hud-tag hud-tag-cyan" id="adm-tg-env-badge" style="font-size:10px;">Telegram: Env</span>
+                  </div>
                 </div>
-                <div>
-                  <label class="field-label" for="adm-tg-chat-input">Telegram Chat ID (Opt)</label>
-                  <input id="adm-tg-chat-input" type="text" autocomplete="off" class="input-box font-mono" placeholder="Numeric Chat ID (e.g. 987654321)" />
+                <div style="display:flex;gap:8px;">
+                  <button type="button" class="btn btn-ghost" id="adm-email-test-btn" style="flex:1;height:32px;font-size:11px;padding:0 10px;">📧 Test Email</button>
+                  <button type="button" class="btn btn-gold" id="adm-tg-test-btn" style="flex:1;height:32px;font-size:11px;padding:0 10px;">🔔 Test Telegram</button>
                 </div>
-              </div>
-              <div style="display:flex;gap:8px;margin:-4px 0 12px;">
-                <button type="button" class="btn btn-ghost" id="adm-tg-detect-btn" style="flex:1;height:34px;font-size:11px;">↻ Detect Chat ID</button>
-                <button type="button" class="btn btn-gold" id="adm-tg-test-btn" style="flex:1;height:34px;font-size:11px;">🔔 Test Alert</button>
               </div>
 
               <label class="field-label" for="adm-new-pin-input">New Admin Password (Optional)</label>
@@ -1949,34 +1929,6 @@
       <div style="display:flex;flex-direction:column;gap:8px;margin-top:14px;">
         <button type="button" class="btn btn-gold btn-full" id="access-pay-now-btn">Pay ₹500 via UPI QR &rarr;</button>
         <button type="button" class="btn btn-ghost btn-full" data-close-modal="access-modal">Cancel</button>
-      </div>
-    </div>
-  </div>
-
-  <!-- GOOGLE APPS SCRIPT GUIDE MODAL -->
-  <div id="gas-guide-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
-    <div class="modal-card" style="max-width:480px;border-color:rgba(34,211,238,0.5);">
-      <button type="button" class="modal-close" data-close-modal="gas-guide-modal" aria-label="Close">✕</button>
-      <span class="hud-tag hud-tag-cyan">Free Email Sender · Cloud Server</span>
-      <h3 class="font-display" style="font-size:20px;font-weight:700;margin-top:8px;text-transform:uppercase;">Google Apps Script Setup (Mobile Chrome)</h3>
-      <ol style="font-size:12px;color:#dbe4f2;line-height:1.55;margin:10px 0 12px 18px;">
-        <li>Open <strong>script.google.com</strong> in Chrome (signed in as <strong>snkgamingpl@gmail.com</strong>) &rarr; tap <strong>New Project</strong>.</li>
-        <li>Replace all default code with the snippet below and tap Save.</li>
-        <li>Choose <strong>Deploy &rarr; New deployment &rarr; Web app</strong>: set <em>Execute as: Me</em> and <em>Who has access: Anyone</em>, then click <strong>Deploy</strong> (allow permissions).</li>
-        <li>Paste the resulting <strong>Web app URL</strong> into Admin Settings (or Server Env <code>GMAIL_WEBHOOK_URL</code>).</li>
-      </ol>
-      <pre id="gas-snippet-pre" style="background:#080a0f;border:1px solid var(--border-strong);border-radius:8px;padding:10px;font-size:10.5px;overflow-x:auto;color:#6ee7b7;line-height:1.45;">function doPost(e) {
-  var d = JSON.parse(e.postData.contents);
-  GmailApp.sendEmail(d.to, d.subject, d.text || "", {
-    htmlBody: d.html || "",
-    name: d.fromName || "FFGLORY"
-  });
-  return ContentService.createTextOutput(JSON.stringify({ ok: true }))
-    .setMimeType(ContentService.MimeType.JSON);
-}</pre>
-      <div style="display:flex;gap:8px;margin-top:12px;">
-        <button type="button" class="btn btn-gold" id="copy-gas-code-btn" style="flex:1;">Copy Script Code</button>
-        <button type="button" class="btn btn-ghost" data-close-modal="gas-guide-modal" style="flex:1;">Close</button>
       </div>
     </div>
   </div>
@@ -2424,7 +2376,17 @@
                 triggerEl
               });
               return;
-            } catch {}
+            } catch (err) {
+              if (err && err.status === 401) {
+                saveUserToken("");
+                state.email = "";
+                applyAuthGateUi();
+                showToast("Session expired — please sign in again", "warn");
+                return;
+              }
+              showToast((err && err.message) || "Server connection error — please try again", "warn");
+              return;
+            }
           }
           state.orders.unshift({
             id: "VIP-" + Date.now(),
@@ -2546,6 +2508,8 @@
                 showToast(err.message || "Order failed", "warn");
                 return;
               }
+              showToast((err && err.message) || "Server connection error — order was not submitted. Please retry.", "warn");
+              return;
             }
           }
 
@@ -2852,32 +2816,38 @@
         document.getElementById("adm-access-fee-input").value = state.accessFeeInr;
         document.getElementById("adm-gate-select").value = state.accessGateEnabled ? "on" : "off";
         document.getElementById("adm-email-input").value = state.supportEmail;
-        document.getElementById("adm-gas-url-input").value = adminAlertConfig.gmailWebhookUrl || "";
-        document.getElementById("adm-ntfy-input").value = adminAlertConfig.ntfyTopic || "";
-        document.getElementById("adm-tg-token-input").value = adminAlertConfig.telegramBotToken || "";
-        document.getElementById("adm-tg-chat-input").value = adminAlertConfig.telegramChatId || "";
 
         const emailBadge = document.getElementById("adm-email-env-badge");
         if (emailBadge) {
           if (adminAlertConfig.emailConfigured) {
-            emailBadge.textContent = adminAlertConfig.gmailWebhookConfigured ? "✓ Google Script Active" : "✓ Email Active";
+            emailBadge.textContent = "✓ Email Ready";
             emailBadge.className = "hud-tag hud-tag-green";
           } else {
-            emailBadge.textContent = "Not Configured";
+            emailBadge.textContent = "Email: Not Set";
             emailBadge.className = "hud-tag hud-tag-gold";
+          }
+        }
+        const dbBadge = document.getElementById("admin-db-badge");
+        if (dbBadge) {
+          if (adminAlertConfig.dbPersistent) {
+            dbBadge.textContent = "✓ Cloud DB (Turso)";
+            dbBadge.className = "hud-tag hud-tag-green";
+          } else {
+            dbBadge.textContent = "⚠ Temp Local DB";
+            dbBadge.className = "hud-tag hud-tag-gold";
           }
         }
         const tgBadge = document.getElementById("adm-tg-env-badge");
         if (tgBadge) {
-          if (adminAlertConfig.telegramEnvConfigured) {
-            tgBadge.textContent = "✓ Token Active (Server Env)";
+          if (adminAlertConfig.telegramConfigured) {
+            tgBadge.textContent = "✓ Telegram Ready";
             tgBadge.className = "hud-tag hud-tag-green";
           } else if (adminAlertConfig.hasTelegramToken) {
-            tgBadge.textContent = "✓ Token Saved";
-            tgBadge.className = "hud-tag hud-tag-green";
+            tgBadge.textContent = "Chat ID Missing";
+            tgBadge.className = "hud-tag hud-tag-gold";
           } else {
-            tgBadge.textContent = "Optional";
-            tgBadge.className = "hud-tag hud-tag-cyan";
+            tgBadge.textContent = "Telegram: Not Set";
+            tgBadge.className = "hud-tag hud-tag-gold";
           }
         }
 
@@ -3263,14 +3233,11 @@
       let lastAdminFingerprint = "";
       let knownAdminOrderIds = null;
       let adminAlertConfig = {
-        ntfyTopic: "",
-        telegramBotToken: "",
-        telegramChatId: "",
-        gmailWebhookUrl: "",
-        gmailWebhookConfigured: false,
-        brevoConfigured: false,
-        smtpConfigured: false,
-        emailConfigured: false
+        telegramConfigured: false,
+        hasTelegramToken: false,
+        emailConfigured: false,
+        dbBackend: "local-sqlite",
+        dbPersistent: false
       };
       let swReg = null;
 
@@ -3529,16 +3496,11 @@
               state.supportEmail = data.settings.supportEmail || "snkgamingpl@gmail.com";
               state.customQrDataUrl = data.settings.customQrDataUrl || "";
               adminAlertConfig = {
-                ntfyTopic: data.settings.ntfyTopic || "",
-                telegramBotToken: data.settings.telegramBotToken || "",
-                telegramChatId: data.settings.telegramChatId || "",
-                telegramEnvConfigured: Boolean(data.settings.telegramEnvConfigured),
+                telegramConfigured: Boolean(data.settings.telegramConfigured),
                 hasTelegramToken: Boolean(data.settings.hasTelegramToken),
-                gmailWebhookUrl: data.settings.gmailWebhookUrl || "",
-                gmailWebhookConfigured: Boolean(data.settings.gmailWebhookConfigured),
-                brevoConfigured: Boolean(data.settings.brevoConfigured),
-                smtpConfigured: Boolean(data.settings.smtpConfigured),
-                emailConfigured: Boolean(data.settings.emailConfigured)
+                emailConfigured: Boolean(data.settings.emailConfigured),
+                dbBackend: data.settings.dbBackend || "local-sqlite",
+                dbPersistent: Boolean(data.settings.dbPersistent)
               };
             }
             const settingsForm = document.getElementById("admin-settings-form");
@@ -3691,6 +3653,13 @@
                 utrInputEl.focus();
                 return;
               }
+              const netErrMsg = (err && err.message) || "Server connection error — UTR was not submitted. Please retry.";
+              if (utrInlineErrEl) {
+                utrInlineErrEl.textContent = netErrMsg;
+                utrInlineErrEl.classList.remove("hidden");
+              }
+              showToast(netErrMsg, "warn");
+              return;
             }
           }
 
@@ -4309,17 +4278,6 @@
         reader.readAsDataURL(file);
       });
 
-      document.getElementById("adm-gas-guide-btn").addEventListener("click", e => openModal("gas-guide-modal", e.currentTarget));
-      document.getElementById("copy-gas-code-btn").addEventListener("click", async () => {
-        const code = document.getElementById("gas-snippet-pre").textContent;
-        try {
-          await navigator.clipboard.writeText(code);
-          showToast("Google Apps Script code copied!", "ok");
-        } catch {
-          showToast("Please select and copy the code manually", "info");
-        }
-      });
-
       document.getElementById("adm-email-test-btn").addEventListener("click", async () => {
         if (!serverOnline || !adminToken) {
           showToast("Admin login on live server is required", "warn");
@@ -4330,8 +4288,6 @@
             method: "POST",
             admin: true,
             body: {
-              gmailWebhookUrl: document.getElementById("adm-gas-url-input").value.trim(),
-              brevoApiKey: document.getElementById("adm-brevo-input").value.trim(),
               supportEmail: document.getElementById("adm-email-input").value.trim()
             }
           });
@@ -4348,11 +4304,6 @@
         const nextGate = document.getElementById("adm-gate-select").value === "on";
         const nextEmail = document.getElementById("adm-email-input").value.trim() || "snkgamingpl@gmail.com";
         const newPin = document.getElementById("adm-new-pin-input").value.trim();
-        const nextGasUrl = document.getElementById("adm-gas-url-input").value.trim();
-        const nextBrevo = document.getElementById("adm-brevo-input").value.trim();
-        const nextNtfy = document.getElementById("adm-ntfy-input").value.trim();
-        const nextTgToken = document.getElementById("adm-tg-token-input").value.trim();
-        const nextTgChat = document.getElementById("adm-tg-chat-input").value.trim();
 
         if (serverOnline && adminToken) {
           try {
@@ -4365,16 +4316,10 @@
                 accessGateEnabled: nextGate,
                 supportEmail: nextEmail,
                 adminEmail: nextEmail,
-                newAdminPin: newPin,
-                gmailWebhookUrl: nextGasUrl,
-                brevoApiKey: nextBrevo,
-                ntfyTopic: nextNtfy,
-                telegramBotToken: nextTgToken,
-                telegramChatId: nextTgChat
+                newAdminPin: newPin
               }
             });
             document.getElementById("adm-new-pin-input").value = "";
-            document.getElementById("adm-brevo-input").value = "";
             await syncUserFromServer({ silent: true });
             await syncAdminFromServer({ silent: true });
             showToast("All Admin settings saved & live synced!", "ok");
@@ -4400,26 +4345,6 @@
         showToast("Admin configuration saved", "ok");
       });
 
-      document.getElementById("adm-tg-detect-btn").addEventListener("click", async () => {
-        if (!serverOnline || !adminToken) {
-          showToast("Admin login on live server is required", "warn");
-          return;
-        }
-        const rawTok = document.getElementById("adm-tg-token-input").value.trim();
-        try {
-          const resp = await apiFetch("/api/admin/telegram/detect", {
-            method: "POST",
-            admin: true,
-            body: { telegramBotToken: rawTok }
-          });
-          if (resp.chatId) document.getElementById("adm-tg-chat-input").value = resp.chatId;
-          await syncAdminFromServer({ silent: true });
-          showToast(`✓ Chat ID detected (${resp.chatId}) & test alert sent!`, "ok");
-        } catch (err) {
-          showToast(err.message || "Chat ID detect failed", "warn");
-        }
-      });
-
       document.getElementById("adm-tg-test-btn").addEventListener("click", async () => {
         if (!serverOnline || !adminToken) {
           showToast("Admin login on live server is required", "warn");
@@ -4429,11 +4354,7 @@
           const resp = await apiFetch("/api/admin/telegram/test", {
             method: "POST",
             admin: true,
-            body: {
-              telegramBotToken: document.getElementById("adm-tg-token-input").value.trim(),
-              telegramChatId: document.getElementById("adm-tg-chat-input").value.trim(),
-              ntfyTopic: document.getElementById("adm-ntfy-input").value.trim()
-            }
+            body: {}
           });
           showToast("🔔 " + (resp.detail || "Test Alert Sent!"), "ok");
         } catch (err) {
