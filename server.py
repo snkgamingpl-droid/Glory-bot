@@ -534,6 +534,38 @@ def init_db() -> None:
             ]
         )
         batch_query(post_statements)
+        # Backfill username_lower & deduplicate any legacy empty/colliding usernames before enforcing UNIQUE index
+        rows = CONN.execute(
+            "SELECT email, username, username_lower, password_hash FROM users ORDER BY CASE WHEN password_hash != '' THEN 0 ELSE 1 END, rowid ASC"
+        ).fetchall()
+        seen_keys: set[str] = set()
+        fix_stmts: list[tuple[str, tuple]] = []
+        for r in rows:
+            base_name = normalize_username(r["username"]) or normalize_username(str(r["email"]).split("@")[0]) or "user"
+            if not is_valid_username(base_name):
+                base_name = re.sub(r"[^A-Za-z0-9_.\-]", "", str(r["email"]).split("@")[0])[:24]
+                if len(base_name) < 3:
+                    base_name = f"user_{abs(hash(r['email'])) % 10000:04d}"
+            cand_name = base_name
+            cand_key = normalize_username_key(cand_name)
+            suffix_num = 2
+            while not cand_key or cand_key in seen_keys:
+                suffix = f"_{suffix_num}"
+                cand_name = f"{base_name[: 24 - len(suffix)]}{suffix}"
+                cand_key = normalize_username_key(cand_name)
+                suffix_num += 1
+            seen_keys.add(cand_key)
+            if cand_name != r["username"] or cand_key != (r["username_lower"] or ""):
+                fix_stmts.append(
+                    ("UPDATE users SET username = ?, username_lower = ? WHERE email = ?", (cand_name, cand_key, r["email"]))
+                )
+        if fix_stmts:
+            batch_query(fix_stmts)
+        batch_query(
+            [
+                ("CREATE UNIQUE INDEX IF NOT EXISTS idx_users_username_lower_unique ON users(username_lower) WHERE username_lower != '';", ()),
+            ]
+        )
         CONN.commit()
 
 
@@ -640,13 +672,38 @@ def serialize_order(row: sqlite3.Row) -> dict:
     }
 
 
+def is_username_taken(cur: sqlite3.Cursor, raw_username: str, exclude_email: str = "") -> bool:
+    key = normalize_username_key(raw_username)
+    if not key:
+        return False
+    excl = normalize_email(exclude_email)
+    row = cur.execute(
+        "SELECT email FROM users WHERE (username_lower = ? OR LOWER(TRIM(username)) = ?) AND LOWER(TRIM(email)) != ? LIMIT 1",
+        (key, key, excl),
+    ).fetchone()
+    return row is not None
+
+
+def pick_unique_username(cur: sqlite3.Cursor, raw_candidate: str, fallback_email: str = "", exclude_email: str = "") -> tuple[str, str]:
+    base = normalize_username(raw_candidate)
+    if not is_valid_username(base):
+        prefix = re.sub(r"[^A-Za-z0-9_.\-]", "", (fallback_email or "").split("@")[0])[:20]
+        base = prefix if len(prefix) >= 3 else "user_ff"
+    cand = base
+    n = 2
+    while is_username_taken(cur, cand, exclude_email=exclude_email):
+        sfx = f"_{n}"
+        cand = f"{base[: 24 - len(sfx)]}{sfx}"
+        n += 1
+    return cand, normalize_username_key(cand)
+
+
 def ensure_user(cur: sqlite3.Cursor, email: str, username: str = "", admin_email: str = DEFAULT_ADMIN_EMAIL) -> sqlite3.Row:
     norm = normalize_email(email)
-    row = cur.execute("SELECT * FROM users WHERE email = ?", (norm,)).fetchone()
+    row = cur.execute("SELECT * FROM users WHERE LOWER(TRIM(email)) = ?", (norm,)).fetchone()
     if row is None:
         now = utc_now_iso()
-        clean_name = normalize_username(username) or (norm.split("@")[0][:24] or "Guild Leader")
-        uname_key = normalize_username_key(clean_name) if username and is_valid_username(clean_name) else ""
+        clean_name, uname_key = pick_unique_username(cur, username, fallback_email=norm, exclude_email=norm)
         is_adm = 1 if norm in {normalize_email(admin_email), DEFAULT_ADMIN_EMAIL} else 0
         cur.execute(
             """
@@ -656,14 +713,15 @@ def ensure_user(cur: sqlite3.Cursor, email: str, username: str = "", admin_email
             (norm, clean_name, uname_key, is_adm, is_adm, is_adm, now, now),
         )
         row = cur.execute("SELECT * FROM users WHERE email = ?", (norm,)).fetchone()
-    elif username and username.strip() and row["username"] != normalize_username(username):
-        clean_name = normalize_username(username)
-        uname_key = normalize_username_key(clean_name) if is_valid_username(clean_name) else row["username_lower"]
-        cur.execute(
-            "UPDATE users SET username = ?, username_lower = ?, updated_at = ? WHERE email = ?",
-            (clean_name, uname_key, utc_now_iso(), norm),
-        )
-        row = cur.execute("SELECT * FROM users WHERE email = ?", (norm,)).fetchone()
+    elif username and username.strip():
+        cand = normalize_username(username)
+        if is_valid_username(cand) and cand != row["username"] and not is_username_taken(cur, cand, exclude_email=norm):
+            uname_key = normalize_username_key(cand)
+            cur.execute(
+                "UPDATE users SET username = ?, username_lower = ?, updated_at = ? WHERE email = ?",
+                (cand, uname_key, utc_now_iso(), norm),
+            )
+            row = cur.execute("SELECT * FROM users WHERE email = ?", (norm,)).fetchone()
     return row
 
 
@@ -672,10 +730,15 @@ def find_user_by_identifier(cur: sqlite3.Cursor, identifier: str) -> sqlite3.Row
     if not raw:
         return None
     if "@" in raw:
-        return cur.execute("SELECT * FROM users WHERE email = ?", (normalize_email(raw),)).fetchone()
+        return cur.execute("SELECT * FROM users WHERE LOWER(TRIM(email)) = ? LIMIT 1", (normalize_email(raw),)).fetchone()
     key = normalize_username_key(raw)
     return cur.execute(
-        "SELECT * FROM users WHERE username_lower = ? OR LOWER(username) = ? LIMIT 1",
+        """
+        SELECT * FROM users
+        WHERE username_lower = ? OR LOWER(TRIM(username)) = ?
+        ORDER BY CASE WHEN password_hash != '' THEN 0 ELSE 1 END, rowid ASC
+        LIMIT 1
+        """,
         (key, key),
     ).fetchone()
 
@@ -1107,6 +1170,35 @@ class DashboardHandler(BaseHTTPRequestHandler):
             self.send_bytes(HTTPStatus.OK, ctype, target.read_bytes(), cache_control="public, max-age=86400", use_etag=True)
             return
 
+        if path == "/api/auth/check-username":
+            qs = parse_qs(parsed.query)
+            raw_u = (qs.get("username") or [""])[0]
+            clean_u = normalize_username(raw_u)
+            if not is_valid_username(clean_u):
+                self.send_json(
+                    HTTPStatus.OK,
+                    {
+                        "ok": True,
+                        "valid": False,
+                        "available": False,
+                        "message": "Username must be 3–24 characters (letters/numbers/._-) without @.",
+                    },
+                )
+                return
+            with DB_LOCK:
+                taken = is_username_taken(CONN.cursor(), clean_u)
+            self.send_json(
+                HTTPStatus.OK,
+                {
+                    "ok": True,
+                    "valid": True,
+                    "available": not taken,
+                    "username": clean_u,
+                    "message": "Username is already taken. Please choose another." if taken else "Username is available.",
+                },
+            )
+            return
+
         if path == "/api/bootstrap":
             tok = self.get_user_token()
             with DB_LOCK:
@@ -1368,11 +1460,8 @@ class DashboardHandler(BaseHTTPRequestHandler):
                     return
                 cand_name = normalize_username(raw_name)
                 cand_key = normalize_username_key(cand_name)
-                taken = cur.execute(
-                    "SELECT email FROM users WHERE username_lower = ? AND email != ?",
-                    (cand_key, u_row["email"]),
-                ).fetchone()
-                if taken is not None:
+                taken = is_username_taken(cur, raw_name, exclude_email=u_row["email"])
+                if taken:
                     self.send_json(HTTPStatus.CONFLICT, {"ok": False, "error": "This username is already taken. Please choose another."})
                     return
                 next_name = cand_name
@@ -1380,13 +1469,17 @@ class DashboardHandler(BaseHTTPRequestHandler):
 
             next_pw_hash = u_row["password_hash"]
             if new_password:
-                if len(new_password) < 6:
+                pw_clean = new_password.strip()
+                if len(pw_clean) < 6 or len(pw_clean) > 128:
                     self.send_json(HTTPStatus.BAD_REQUEST, {"ok": False, "error": "Password must be at least 6 characters."})
                     return
-                if u_row["password_hash"] and not verify_password(current_password, u_row["password_hash"]):
+                if u_row["password_hash"] and not (
+                    verify_password(current_password, u_row["password_hash"])
+                    or (current_password.strip() and verify_password(current_password.strip(), u_row["password_hash"]))
+                ):
                     self.send_json(HTTPStatus.UNAUTHORIZED, {"ok": False, "error": "Current password is incorrect."})
                     return
-                next_pw_hash = hash_password(new_password)
+                next_pw_hash = hash_password(pw_clean)
 
             cur.execute(
                 "UPDATE users SET username = ?, username_lower = ?, password_hash = ?, updated_at = ? WHERE email = ?",
@@ -1432,13 +1525,8 @@ class DashboardHandler(BaseHTTPRequestHandler):
                     if not is_valid_username(raw_username):
                         self.send_json(HTTPStatus.BAD_REQUEST, {"ok": False, "error": "Username must be 3–24 characters (letters/numbers/_) without @."})
                         return
-                    uname_key = normalize_username_key(raw_username)
-                    taken = cur.execute(
-                        "SELECT email FROM users WHERE username_lower = ? AND email != ?",
-                        (uname_key, target_email),
-                    ).fetchone()
-                    if taken is not None:
-                        self.send_json(HTTPStatus.CONFLICT, {"ok": False, "error": "This username is already taken. Please choose another."})
+                    if is_username_taken(cur, raw_username, exclude_email=target_email):
+                        self.send_json(HTTPStatus.CONFLICT, {"ok": False, "code": "USERNAME_TAKEN", "error": "An account with this username already exists. Please choose a different username."})
                         return
 
             code = f"{secrets.randbelow(900000) + 100000}"
@@ -1515,7 +1603,7 @@ class DashboardHandler(BaseHTTPRequestHandler):
     def _handle_signup(self, body: dict) -> None:
         email = normalize_email(str(body.get("email", "")))
         raw_username = str(body.get("username", "")).strip()
-        password = str(body.get("password", ""))
+        password = str(body.get("password", "")).strip()
         code = str(body.get("code", "")).strip()
 
         if not is_valid_email(email):
@@ -1539,8 +1627,8 @@ class DashboardHandler(BaseHTTPRequestHandler):
             res = batch_query(
                 [
                     ("SELECT * FROM settings WHERE id = 1", ()),
-                    ("SELECT * FROM users WHERE email = ?", (email,)),
-                    ("SELECT email FROM users WHERE username_lower = ? AND email != ? LIMIT 1", (uname_key, email)),
+                    ("SELECT * FROM users WHERE LOWER(TRIM(email)) = ?", (email,)),
+                    ("SELECT email FROM users WHERE (username_lower = ? OR LOWER(TRIM(username)) = ?) AND LOWER(TRIM(email)) != ? LIMIT 1", (uname_key, uname_key, email)),
                     ("SELECT * FROM otp_codes WHERE email = ?", (email,)),
                 ]
             )
@@ -1550,7 +1638,7 @@ class DashboardHandler(BaseHTTPRequestHandler):
                 self.send_json(HTTPStatus.CONFLICT, {"ok": False, "code": "ACCOUNT_EXISTS", "error": "An account already exists with this email. Please Sign In."})
                 return
             if res[2]:
-                self.send_json(HTTPStatus.CONFLICT, {"ok": False, "error": "This username is already taken. Please choose another."})
+                self.send_json(HTTPStatus.CONFLICT, {"ok": False, "code": "USERNAME_TAKEN", "error": "An account with this username already exists. Please choose a different username."})
                 return
             otp_row = res[3][0] if res[3] else None
             if otp_row is None:
@@ -1607,8 +1695,14 @@ class DashboardHandler(BaseHTTPRequestHandler):
                     ("SELECT COUNT(*) AS cnt FROM users", ()),
                 ]
             )
-            w_res = batch_query(write_stmts)
-            CONN.commit()
+            try:
+                w_res = batch_query(write_stmts)
+                CONN.commit()
+            except Exception as db_exc:
+                if "unique" in str(db_exc).lower():
+                    self.send_json(HTTPStatus.CONFLICT, {"ok": False, "code": "USERNAME_TAKEN", "error": "An account with this username already exists. Please choose a different username."})
+                    return
+                raise
             u_row = w_res[-2][0]
             total_users = int(w_res[-1][0]["cnt"])
 
@@ -1621,15 +1715,24 @@ class DashboardHandler(BaseHTTPRequestHandler):
     def _handle_login(self, body: dict) -> None:
         identifier = str(body.get("identifier") or body.get("email") or body.get("username") or "").strip()
         password = str(body.get("password", ""))
-        if not identifier or not password:
+        pw_trimmed = password.strip()
+        if not identifier or not pw_trimmed:
             self.send_json(HTTPStatus.BAD_REQUEST, {"ok": False, "error": "Please enter both username/email and password."})
             return
 
         if "@" in identifier:
-            user_sql = ("SELECT * FROM users WHERE email = ?", (normalize_email(identifier),))
+            user_sql = ("SELECT * FROM users WHERE LOWER(TRIM(email)) = ? LIMIT 1", (normalize_email(identifier),))
         else:
             key = normalize_username_key(identifier)
-            user_sql = ("SELECT * FROM users WHERE username_lower = ? OR LOWER(username) = ? LIMIT 1", (key, key))
+            user_sql = (
+                """
+                SELECT * FROM users
+                WHERE username_lower = ? OR LOWER(TRIM(username)) = ?
+                ORDER BY CASE WHEN password_hash != '' THEN 0 ELSE 1 END, rowid ASC
+                LIMIT 1
+                """,
+                (key, key),
+            )
 
         with DB_LOCK:
             res = batch_query(
@@ -1655,8 +1758,15 @@ class DashboardHandler(BaseHTTPRequestHandler):
                 },
             )
             return
-        if not verify_password(password, u_row["password_hash"]):
-            self.send_json(HTTPStatus.UNAUTHORIZED, {"ok": False, "error": "Incorrect password. Please try again or use Forgot Password."})
+        if not (verify_password(password, u_row["password_hash"]) or verify_password(pw_trimmed, u_row["password_hash"])):
+            self.send_json(
+                HTTPStatus.UNAUTHORIZED,
+                {
+                    "ok": False,
+                    "code": "INCORRECT_PASSWORD",
+                    "error": "Incorrect password. Check spelling/spaces or tap Reset Password via Email OTP below.",
+                },
+            )
             return
 
         adm_emails = {normalize_email(s_row["admin_email"]), DEFAULT_ADMIN_EMAIL}
@@ -1679,7 +1789,7 @@ class DashboardHandler(BaseHTTPRequestHandler):
     def _handle_reset_password(self, body: dict) -> None:
         identifier = str(body.get("identifier") or body.get("email") or "").strip()
         code = str(body.get("code", "")).strip()
-        new_password = str(body.get("newPassword") or body.get("password") or "")
+        new_password = str(body.get("newPassword") or body.get("password") or "").strip()
         raw_username = str(body.get("username", "")).strip()
 
         if not identifier or not re.fullmatch(r"\d{6}", code):
@@ -1691,6 +1801,7 @@ class DashboardHandler(BaseHTTPRequestHandler):
 
         with DB_LOCK:
             cur = CONN.cursor()
+            s_row = cur.execute("SELECT admin_email FROM settings WHERE id = 1").fetchone()
             u_row = find_user_by_identifier(cur, identifier)
             if u_row is None:
                 self.send_json(HTTPStatus.NOT_FOUND, {"ok": False, "error": "Account not found. Please Sign Up first."})
@@ -1702,19 +1813,34 @@ class DashboardHandler(BaseHTTPRequestHandler):
                 return
 
             next_name = u_row["username"]
-            next_key = u_row["username_lower"]
+            next_key = normalize_username_key(next_name) if next_name and is_valid_username(next_name) else u_row["username_lower"]
             if raw_username and is_valid_username(raw_username):
                 cand_name = normalize_username(raw_username)
-                cand_key = normalize_username_key(cand_name)
-                taken = cur.execute("SELECT email FROM users WHERE username_lower = ? AND email != ?", (cand_key, u_row["email"])).fetchone()
-                if taken is None:
+                if not is_username_taken(cur, cand_name, exclude_email=u_row["email"]):
                     next_name = cand_name
-                    next_key = cand_key
+                    next_key = normalize_username_key(cand_name)
 
+            adm_emails = {normalize_email(s_row["admin_email"]), DEFAULT_ADMIN_EMAIL}
+            expected_adm = 1 if normalize_email(u_row["email"]) in adm_emails else 0
             now = utc_now_iso()
+            pw_hash = hash_password(new_password)
             cur.execute(
-                "UPDATE users SET username = ?, username_lower = ?, password_hash = ?, updated_at = ? WHERE email = ?",
-                (next_name, next_key, hash_password(new_password), now, u_row["email"]),
+                """
+                UPDATE users
+                SET username = ?, username_lower = ?, password_hash = ?,
+                    has_website_access = ?, is_verified = ?, is_admin = ?, updated_at = ?
+                WHERE email = ?
+                """,
+                (
+                    next_name,
+                    next_key,
+                    pw_hash,
+                    expected_adm or int(u_row["has_website_access"]),
+                    expected_adm or int(u_row["is_verified"]),
+                    expected_adm,
+                    now,
+                    u_row["email"],
+                ),
             )
             tok = secrets.token_urlsafe(32)
             cur.execute("INSERT INTO user_sessions (token, email, created_at) VALUES (?, ?, ?)", (tok, u_row["email"], now))
@@ -2150,7 +2276,7 @@ class DashboardHandler(BaseHTTPRequestHandler):
                 if not body.get("createIfMissing", True):
                     self.send_json(HTTPStatus.NOT_FOUND, {"ok": False, "error": "Email not found in user list."})
                     return
-                clean_name = email.split("@")[0][:24] or "Guild Leader"
+                clean_name, uname_key = pick_unique_username(CONN.cursor(), "", fallback_email=email, exclude_email=email)
                 is_adm = 1 if email in {normalize_email(s_row["admin_email"]), DEFAULT_ADMIN_EMAIL} else 0
                 next_credits = max(0, delta)
                 next_verified = int(bool(set_verified)) if set_verified is not None else is_adm
@@ -2162,9 +2288,9 @@ class DashboardHandler(BaseHTTPRequestHandler):
                         (
                             """
                             INSERT INTO users (email, username, username_lower, password_hash, credits, has_website_access, is_verified, is_admin, created_at, updated_at)
-                            VALUES (?, ?, '', '', ?, ?, ?, ?, ?, ?)
+                            VALUES (?, ?, ?, '', ?, ?, ?, ?, ?, ?)
                             """,
-                            (email, clean_name, next_credits, next_access, next_verified, is_adm, now, now),
+                            (email, clean_name, uname_key, next_credits, next_access, next_verified, is_adm, now, now),
                         ),
                         ("SELECT * FROM users WHERE email = ?", (email,)),
                     ]

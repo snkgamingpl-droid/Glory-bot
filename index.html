@@ -1330,11 +1330,11 @@
       <div id="auth-panel-signin" class="hidden">
         <form id="auth-signin-form" method="post" action="javascript:void(0)">
           <label class="field-label" for="signin-identifier">Username or Email</label>
-          <input id="signin-identifier" name="username" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" class="input-box font-mono" placeholder="Enter your username or email" required />
+          <input id="signin-identifier" name="username" type="text" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" class="input-box font-mono" placeholder="Enter your username or email" required />
 
           <label class="field-label" for="signin-password">Password</label>
           <div class="pw-wrap">
-            <input id="signin-password" name="password" type="password" autocomplete="current-password" class="input-box font-mono" placeholder="Enter your password" required />
+            <input id="signin-password" name="password" type="password" autocomplete="current-password" autocapitalize="none" autocorrect="off" spellcheck="false" class="input-box font-mono" placeholder="Enter your password" required />
             <button type="button" class="pw-toggle-btn" data-toggle-pw="signin-password">Show</button>
           </div>
 
@@ -1353,21 +1353,22 @@
       <!-- SIGN UP PANEL (Username + Gmail + Create Password + 1-Time OTP) -->
       <div id="auth-panel-signup">
         <form id="auth-signup-form" method="post" action="javascript:void(0)">
-          <label class="field-label" for="signup-username">Username</label>
-          <input id="signup-username" name="username" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" minlength="3" maxlength="24" class="input-box font-mono" placeholder="e.g. rahul_ff" required />
+          <label class="field-label" for="signup-username">Username (Unique)</label>
+          <input id="signup-username" name="username" type="text" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" minlength="3" maxlength="24" class="input-box font-mono" style="margin-bottom:8px;" placeholder="e.g. rahul_ff" required />
+          <div id="signup-username-status" class="hidden" style="font-size:11px;font-weight:600;margin:-2px 0 10px;"></div>
 
           <label class="field-label" for="signup-email">Email Address</label>
-          <input id="signup-email" name="email" type="email" autocomplete="email" class="input-box font-mono" placeholder="example@gmail.com" required />
+          <input id="signup-email" name="email" type="email" autocomplete="email" autocapitalize="none" autocorrect="off" spellcheck="false" class="input-box font-mono" placeholder="example@gmail.com" required />
 
           <label class="field-label" for="signup-password">Create Password (min 6 characters)</label>
           <div class="pw-wrap">
-            <input id="signup-password" name="password" type="password" autocomplete="new-password" minlength="6" maxlength="128" class="input-box font-mono" placeholder="Create a new password" required />
+            <input id="signup-password" name="password" type="password" autocomplete="new-password" autocapitalize="none" autocorrect="off" spellcheck="false" minlength="6" maxlength="128" class="input-box font-mono" placeholder="Create a new password" required />
             <button type="button" class="pw-toggle-btn" data-toggle-pw="signup-password">Show</button>
           </div>
 
           <label class="field-label" for="signup-confirm">Confirm Password</label>
           <div class="pw-wrap">
-            <input id="signup-confirm" type="password" autocomplete="new-password" minlength="6" maxlength="128" class="input-box font-mono" placeholder="Re-enter your password" required />
+            <input id="signup-confirm" type="password" autocomplete="new-password" autocapitalize="none" autocorrect="off" spellcheck="false" minlength="6" maxlength="128" class="input-box font-mono" placeholder="Re-enter your password" required />
             <button type="button" class="pw-toggle-btn" data-toggle-pw="signup-confirm">Show</button>
           </div>
 
@@ -1392,7 +1393,7 @@
       <div id="auth-panel-reset" class="hidden">
         <form id="auth-reset-send-form">
           <label class="field-label" for="reset-identifier">Registered Username or Email</label>
-          <input id="reset-identifier" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" class="input-box font-mono" placeholder="Enter your username or email" required />
+          <input id="reset-identifier" type="text" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" class="input-box font-mono" placeholder="Enter your username or email" required />
           <div style="display:flex;flex-direction:column;gap:9px;">
             <button type="submit" class="btn btn-crimson btn-full" id="reset-send-otp-btn">Send Reset OTP &rarr;</button>
             <button type="button" class="btn btn-ghost btn-full" id="reset-cancel-btn">&larr; Back to Sign In</button>
@@ -1408,13 +1409,13 @@
 
           <label class="field-label" for="reset-new-password">New Password (min 6 characters)</label>
           <div class="pw-wrap">
-            <input id="reset-new-password" type="password" autocomplete="new-password" minlength="6" maxlength="128" class="input-box font-mono" placeholder="Enter new password" required />
+            <input id="reset-new-password" type="password" autocomplete="new-password" autocapitalize="none" autocorrect="off" spellcheck="false" minlength="6" maxlength="128" class="input-box font-mono" placeholder="Enter new password" required />
             <button type="button" class="pw-toggle-btn" data-toggle-pw="reset-new-password">Show</button>
           </div>
 
           <label class="field-label" for="reset-confirm-password">Confirm New Password</label>
           <div class="pw-wrap">
-            <input id="reset-confirm-password" type="password" autocomplete="new-password" minlength="6" maxlength="128" class="input-box font-mono" placeholder="Re-enter new password" required />
+            <input id="reset-confirm-password" type="password" autocomplete="new-password" autocapitalize="none" autocorrect="off" spellcheck="false" minlength="6" maxlength="128" class="input-box font-mono" placeholder="Re-enter new password" required />
             <button type="button" class="pw-toggle-btn" data-toggle-pw="reset-confirm-password">Show</button>
           </div>
 
@@ -1426,6 +1427,7 @@
       </div>
 
       <div id="auth-msg-box" class="hidden" style="margin-top:12px;padding:11px 14px;border-radius:14px;background:rgba(255,159,10,0.14);border:1px solid rgba(255,214,10,0.42);color:#ffe066;font-size:12px;line-height:1.45;"></div>
+      <button type="button" class="btn btn-gold btn-full hidden" id="auth-quick-reset-btn" style="margin-top:10px;height:40px;font-size:12.5px;">Reset Password via Email OTP &rarr;</button>
     </div>
   </section>
 
@@ -2003,14 +2005,14 @@
       <p style="font-size:11px;color:var(--muted);margin-bottom:14px;">Update username, change password, or logout</p>
 
       <label class="field-label" for="settings-name-input">Username</label>
-      <input id="settings-name-input" type="text" maxlength="24" class="input-box font-mono" placeholder="Username" />
+      <input id="settings-name-input" type="text" maxlength="24" autocapitalize="none" autocorrect="off" spellcheck="false" class="input-box font-mono" placeholder="Username" />
 
       <div id="settings-pw-wrap">
         <label class="field-label" for="settings-current-pw-input" id="settings-current-pw-label">Current Password (only if changing password)</label>
-        <input id="settings-current-pw-input" type="password" autocomplete="current-password" class="input-box font-mono" placeholder="Leave blank to keep current password" />
+        <input id="settings-current-pw-input" type="password" autocomplete="current-password" autocapitalize="none" autocorrect="off" spellcheck="false" class="input-box font-mono" placeholder="Leave blank to keep current password" />
 
         <label class="field-label" for="settings-new-pw-input">New Password (Optional · min 6 chars)</label>
-        <input id="settings-new-pw-input" type="password" autocomplete="new-password" minlength="6" class="input-box font-mono" placeholder="Set or change password" />
+        <input id="settings-new-pw-input" type="password" autocomplete="new-password" autocapitalize="none" autocorrect="off" spellcheck="false" minlength="6" class="input-box font-mono" placeholder="Set or change password" />
       </div>
 
       <div style="display:flex;flex-direction:column;gap:8px;">
@@ -3878,6 +3880,8 @@
       function hideAuthMsg() {
         const box = document.getElementById("auth-msg-box");
         if (box) box.classList.add("hidden");
+        const qReset = document.getElementById("auth-quick-reset-btn");
+        if (qReset) qReset.classList.add("hidden");
       }
 
       function setAuthMode(mode) {
@@ -3967,7 +3971,7 @@
       document.getElementById("auth-signin-form").addEventListener("submit", async e => {
         e.preventDefault();
         const identifier = document.getElementById("signin-identifier").value.trim();
-        const password = document.getElementById("signin-password").value;
+        const password = document.getElementById("signin-password").value.trim();
         const remember = document.getElementById("signin-remember").checked;
         if (!identifier || !password) {
           showAuthMsg("Please enter both your username/email and password.");
@@ -3991,6 +3995,13 @@
                 return;
               }
               showAuthMsg((err && err.message) || "Sign In failed.");
+              if (err && err.status === 401 && err.data && err.data.code === "INCORRECT_PASSWORD") {
+                const qReset = document.getElementById("auth-quick-reset-btn");
+                if (qReset) {
+                  qReset.dataset.prefill = identifier;
+                  qReset.classList.remove("hidden");
+                }
+              }
             }
           });
           return;
@@ -4011,13 +4022,65 @@
         }, remember, identifier, password);
       });
 
+      // Live unique username check on Sign Up
+      let usernameCheckTimer = null;
+      let usernameCheckSeq = 0;
+      let signupUsernameTaken = false;
+      const signupUsernameEl = document.getElementById("signup-username");
+      const signupUsernameStatusEl = document.getElementById("signup-username-status");
+
+      function updateUsernameStatus(text, isOk, isTaken = false) {
+        signupUsernameTaken = isTaken;
+        if (!signupUsernameStatusEl) return;
+        if (!text) {
+          signupUsernameStatusEl.textContent = "";
+          signupUsernameStatusEl.classList.add("hidden");
+          return;
+        }
+        signupUsernameStatusEl.textContent = text;
+        signupUsernameStatusEl.style.color = isOk ? "#34d399" : "#fda4af";
+        signupUsernameStatusEl.classList.remove("hidden");
+      }
+
+      if (signupUsernameEl) {
+        signupUsernameEl.addEventListener("input", () => {
+          const val = signupUsernameEl.value.trim();
+          if (usernameCheckTimer) clearTimeout(usernameCheckTimer);
+          if (!val) {
+            updateUsernameStatus("", true, false);
+            return;
+          }
+          if (val.length < 3 || val.includes("@")) {
+            updateUsernameStatus("Username must be at least 3 characters (without @).", false, false);
+            return;
+          }
+          if (!isHttpServerMode()) {
+            updateUsernameStatus("✓ Username format valid", true, false);
+            return;
+          }
+          const mySeq = ++usernameCheckSeq;
+          usernameCheckTimer = setTimeout(async () => {
+            try {
+              const resp = await apiFetch("/api/auth/check-username?username=" + encodeURIComponent(val));
+              if (mySeq !== usernameCheckSeq) return;
+              if (resp.available) updateUsernameStatus("✓ Username is available", true, false);
+              else updateUsernameStatus("✕ " + (resp.message || "This username is already taken."), false, Boolean(resp.valid));
+            } catch {}
+          }, 260);
+        });
+      }
+
       // Sign Up Step 1: Username + Gmail + Create Password -> Send 1-Time OTP
       document.getElementById("auth-signup-form").addEventListener("submit", async e => {
         e.preventDefault();
         const username = document.getElementById("signup-username").value.trim();
         const email = document.getElementById("signup-email").value.trim().toLowerCase();
-        const password = document.getElementById("signup-password").value;
-        const confirmPw = document.getElementById("signup-confirm").value;
+        const password = document.getElementById("signup-password").value.trim();
+        const confirmPw = document.getElementById("signup-confirm").value.trim();
+        if (signupUsernameTaken) {
+          showAuthMsg("An account with this username already exists. Please choose a different username.");
+          return;
+        }
 
         if (username.length < 3 || username.includes("@")) {
           showAuthMsg("Username must be at least 3 characters (without @).");
@@ -4127,6 +4190,12 @@
         const curId = document.getElementById("signin-identifier").value.trim();
         if (curId) document.getElementById("reset-identifier").value = curId;
       });
+      document.getElementById("auth-quick-reset-btn").addEventListener("click", e => {
+        const prefill = (e.currentTarget && e.currentTarget.dataset && e.currentTarget.dataset.prefill)
+          || document.getElementById("signin-identifier").value.trim();
+        setAuthMode("reset");
+        if (prefill) document.getElementById("reset-identifier").value = prefill;
+      });
       document.getElementById("reset-cancel-btn").addEventListener("click", () => setAuthMode("signin"));
       document.getElementById("reset-back-btn").addEventListener("click", () => {
         document.getElementById("auth-reset-confirm-form").classList.add("hidden");
@@ -4171,8 +4240,8 @@
       document.getElementById("auth-reset-confirm-form").addEventListener("submit", async e => {
         e.preventDefault();
         const code = document.getElementById("reset-otp-input").value.trim();
-        const newPassword = document.getElementById("reset-new-password").value;
-        const confirmPw = document.getElementById("reset-confirm-password").value;
+        const newPassword = document.getElementById("reset-new-password").value.trim();
+        const confirmPw = document.getElementById("reset-confirm-password").value.trim();
         if (!/^\d{6}$/.test(code)) {
           showAuthMsg("Please enter a 6-digit numeric OTP.");
           return;
@@ -4537,8 +4606,8 @@
       });
       document.getElementById("settings-save-btn").addEventListener("click", e => {
         const nextName = document.getElementById("settings-name-input").value.trim() || state.username || "Guild Leader";
-        const curPw = document.getElementById("settings-current-pw-input").value;
-        const newPw = document.getElementById("settings-new-pw-input").value;
+        const curPw = document.getElementById("settings-current-pw-input").value.trim();
+        const newPw = document.getElementById("settings-new-pw-input").value.trim();
         if (newPw && newPw.length < 6) {
           showToast("New password must be at least 6 characters", "warn");
           return;
