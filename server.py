@@ -1690,6 +1690,14 @@ class DashboardHandler(BaseHTTPRequestHandler):
             self._handle_admin_webauthn_login_verify(body)
             return
 
+        if path == "/api/admin/webauthn/register/options":
+            adm_tok = self.get_admin_bearer_token()
+            if not adm_tok:
+                self.send_json(HTTPStatus.UNAUTHORIZED, {"ok": False, "error": "Admin authentication required"})
+                return
+            self._handle_admin_webauthn_register_options(adm_tok=adm_tok)
+            return
+
         if path == "/api/admin/webauthn/register/verify":
             adm_tok = self.get_admin_bearer_token()
             if not adm_tok:
@@ -2951,6 +2959,33 @@ class DashboardHandler(BaseHTTPRequestHandler):
         if not (bool(u_row["is_admin"]) or normalize_email(u_row["email"]) in adm_emails):
             return None, None
         return u_row, s_row
+
+    def _handle_admin_webauthn_register_options(self, adm_tok: str) -> None:
+        _, rp_id = _extract_rp_context(self.headers)
+        if not rp_id:
+            self.send_json(HTTPStatus.BAD_REQUEST, {"ok": False, "error": "Cannot determine host RP ID."})
+            return
+        with DB_LOCK:
+            adm_ok = CONN.execute("SELECT token FROM admin_sessions WHERE token = ?", (adm_tok,)).fetchone()
+            u_row, _ = self._require_admin_user_row()
+            if adm_ok is None or u_row is None:
+                self.send_json(HTTPStatus.FORBIDDEN, {"ok": False, "error": "Admin session required."})
+                return
+            creds = CONN.execute("SELECT cred_id FROM admin_webauthn_credentials WHERE email = ?", (u_row["email"],)).fetchall()
+            ch_b64 = _b64u_encode(secrets.token_bytes(32))
+            now_ts = int(time.time())
+            batch_query(
+                [
+                    ("DELETE FROM webauthn_challenges WHERE expires_at < ?", (now_ts,)),
+                    ("INSERT INTO webauthn_challenges (challenge, kind, email, rp_id, expires_at) VALUES (?, 'register', ?, ?, ?)", (ch_b64, u_row["email"], rp_id, now_ts + 240)),
+                ]
+            )
+            CONN.commit()
+        opts = _build_webauthn_register_options(u_row["email"], u_row["username"], rp_id, ch_b64, [])
+        self.send_json(
+            HTTPStatus.OK,
+            {"ok": True, "registeredCount": len(creds), "hasCredential": bool(creds), "publicKey": opts},
+        )
 
     def _handle_admin_webauthn_register_verify(self, body: dict, adm_tok: str) -> None:
         _, rp_id = _extract_rp_context(self.headers)
