@@ -2658,18 +2658,26 @@
         try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch {}
       }
 
+      let lastToastMsg = "";
+      let lastToastTs = 0;
+
       function showToast(msg, type = "info") {
+        const now = Date.now();
+        if (msg === lastToastMsg && (now - lastToastTs) < 1200) return;
+        lastToastMsg = msg;
+        lastToastTs = now;
         const wrap = document.getElementById("toast-wrap");
         while (wrap.children.length >= 2) wrap.firstElementChild.remove();
         const el = document.createElement("div");
         el.className = "toast" + (type === "warn" ? " warn" : type === "ok" ? " ok" : "");
         el.textContent = msg;
         wrap.appendChild(el);
+        const stayMs = type === "warn" && String(msg).length > 55 ? 4600 : 2800;
         setTimeout(() => {
           el.style.opacity = "0";
           el.style.transition = "opacity 0.2s ease";
           setTimeout(() => el.remove(), 220);
-        }, 2600);
+        }, stayMs);
       }
 
       function formatAmount(inrAmount) {
@@ -4835,6 +4843,8 @@
 
       let prefetchedRegBio = null;
       let bioRegPreloadPromise = null;
+      let bioRegMode = "local";
+      let bioCeremonyBusy = false;
 
       function updateBioRegBtnLabel(linked) {
         const btn = document.getElementById("adm-bio-reg-btn");
@@ -4844,14 +4854,18 @@
 
       function preloadAdminBioRegisterOptions() {
         if (!isHttpServerMode() || !isWebAuthnReady() || !state.isAdmin || !adminUnlocked || !adminToken) return Promise.resolve(null);
-        if (prefetchedRegBio && Date.now() < prefetchedRegBio.expiresAt) return Promise.resolve(prefetchedRegBio);
+        if (prefetchedRegBio && prefetchedRegBio.mode === bioRegMode && Date.now() < prefetchedRegBio.expiresAt) {
+          return Promise.resolve(prefetchedRegBio);
+        }
         if (bioRegPreloadPromise) return bioRegPreloadPromise;
-        bioRegPreloadPromise = apiFetch("/api/admin/webauthn/register/options", { method: "POST", admin: true, body: {} })
+        const reqMode = bioRegMode;
+        bioRegPreloadPromise = apiFetch("/api/admin/webauthn/register/options", { method: "POST", admin: true, body: { mode: reqMode } })
           .then(resp => {
             if (resp && resp.publicKey) {
               if (resp.hasCredential) setLocalBioLinked(state.email);
               updateBioRegBtnLabel(Boolean(resp.hasCredential));
               prefetchedRegBio = {
+                mode: reqMode,
                 publicKey: prepareWebAuthnCreateOptions(resp.publicKey),
                 expiresAt: Date.now() + 180000
               };
@@ -4887,8 +4901,9 @@
       }
 
       async function tryAutoBiometricAdminUnlock() {
-        if (adminUnlocked || adminBioAttemptInFlight || !isHttpServerMode() || !state.isAdmin || !isWebAuthnReady()) return;
+        if (adminUnlocked || adminBioAttemptInFlight || bioCeremonyBusy || !isHttpServerMode() || !state.isAdmin || !isWebAuthnReady()) return;
         adminBioAttemptInFlight = true;
+        bioCeremonyBusy = true;
         try {
           let pkg = (prefetchedBio && Date.now() < prefetchedBio.expiresAt) ? prefetchedBio : null;
           prefetchedBio = null;
@@ -4924,11 +4939,13 @@
           if (!adminUnlocked) setTimeout(() => { preloadAdminBioOptions(); }, 600);
         } finally {
           adminBioAttemptInFlight = false;
+          bioCeremonyBusy = false;
         }
       }
 
       document.getElementById("adm-bio-reg-btn").addEventListener("click", async e => {
         const regBtn = e.currentTarget;
+        if (bioCeremonyBusy) return;
         if (!isHttpServerMode()) {
           showToast("Deploy on live HTTPS server to register fingerprint", "warn");
           return;
@@ -4941,13 +4958,14 @@
           showToast("Unlock Admin Panel with Password first", "warn");
           return;
         }
+        bioCeremonyBusy = true;
         try {
-          let pkg = (prefetchedRegBio && Date.now() < prefetchedRegBio.expiresAt) ? prefetchedRegBio : null;
+          let pkg = (prefetchedRegBio && prefetchedRegBio.mode === bioRegMode && Date.now() < prefetchedRegBio.expiresAt) ? prefetchedRegBio : null;
           prefetchedRegBio = null;
           if (!pkg) {
-            const optsResp = await apiFetch("/api/admin/webauthn/register/options", { method: "POST", admin: true, body: {} });
+            const optsResp = await apiFetch("/api/admin/webauthn/register/options", { method: "POST", admin: true, body: { mode: bioRegMode } });
             if (optsResp && optsResp.publicKey) {
-              pkg = { publicKey: prepareWebAuthnCreateOptions(optsResp.publicKey) };
+              pkg = { mode: bioRegMode, publicKey: prepareWebAuthnCreateOptions(optsResp.publicKey) };
             }
           }
           if (!pkg || !pkg.publicKey) {
@@ -4976,11 +4994,25 @@
             preloadAdminBioRegisterOptions();
           });
         } catch (bioErr) {
+          const errMsg = String((bioErr && bioErr.message) || "");
+          const isCredManErr = (bioErr && bioErr.name === "NotReadableError") || /credential manager/i.test(errMsg);
+          if (isCredManErr) {
+            bioRegMode = bioRegMode === "local" ? "compat" : "local";
+            prefetchedRegBio = null;
+            preloadAdminBioRegisterOptions();
+            showToast(
+              `Device Credential Manager blocked request — switched to ${bioRegMode} mode. Tap Register Fingerprint again (use normal Google Chrome, not Incognito, with Screen Lock & Google Play Services updated).`,
+              "warn"
+            );
+            return;
+          }
           preloadAdminBioRegisterOptions();
           const msg = (bioErr && bioErr.name === "NotAllowedError")
             ? "Fingerprint prompt cancelled or timed out — tap Register Fingerprint again"
-            : ((bioErr && bioErr.message) || "Fingerprint registration failed");
+            : (errMsg || "Fingerprint registration failed");
           showToast(msg, "warn");
+        } finally {
+          bioCeremonyBusy = false;
         }
       });
 

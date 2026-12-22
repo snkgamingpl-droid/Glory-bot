@@ -544,6 +544,22 @@ def _p256_verify(x: int, y: int, digest32: bytes, sig_der: bytes) -> bool:
     return (pt[0] % _P256_N) == r
 
 
+_SHA256_DER_PREFIX = bytes.fromhex("3031300d060960864801650304020105000420")
+
+
+def _rs256_verify(n_int: int, mod_len: int, e_int: int, digest32: bytes, sig_bytes: bytes) -> bool:
+    if len(digest32) != 32 or mod_len < 128 or e_int < 3 or len(sig_bytes) != mod_len:
+        return False
+    m_int = pow(int.from_bytes(sig_bytes, "big"), e_int, n_int)
+    em = m_int.to_bytes(mod_len, "big")
+    t = _SHA256_DER_PREFIX + digest32
+    ps_len = mod_len - len(t) - 3
+    if ps_len < 8:
+        return False
+    expected = b"\x00\x01" + (b"\xff" * ps_len) + b"\x00" + t
+    return hmac.compare_digest(em, expected)
+
+
 def _extract_rp_context(headers) -> tuple[str, str]:
     origin = (headers.get("Origin") or "").strip()
     host_hdr = (headers.get("X-Forwarded-Host") or headers.get("Host") or "").split(",")[0].strip()
@@ -564,21 +580,33 @@ def _is_valid_webauthn_origin(origin_str: str, expected_rp_id: str) -> bool:
     return parsed.scheme == "http" and host in ("localhost", "127.0.0.1")
 
 
-def _build_webauthn_register_options(email: str, username: str, rp_id: str, challenge_b64: str, cred_ids: list[str]) -> dict:
+def _build_webauthn_register_options(email: str, username: str, rp_id: str, challenge_b64: str, cred_ids: list[str], mode: str = "local") -> dict:
+    user_handle = _b64u_encode(hashlib.sha256(email.encode("utf-8")).digest()[:16])
+    if mode == "compat":
+        auth_sel = {
+            "residentKey": "preferred",
+            "userVerification": "preferred",
+        }
+    else:
+        auth_sel = {
+            "authenticatorAttachment": "platform",
+            "userVerification": "required",
+            "residentKey": "discouraged",
+            "requireResidentKey": False,
+        }
     return {
         "challenge": challenge_b64,
         "rp": {"name": "FFGLORY Command", "id": rp_id},
         "user": {
-            "id": _b64u_encode(email.encode("utf-8")),
+            "id": user_handle,
             "name": email,
             "displayName": username or "Admin",
         },
-        "pubKeyCredParams": [{"type": "public-key", "alg": -7}],
-        "authenticatorSelection": {
-            "authenticatorAttachment": "platform",
-            "userVerification": "required",
-            "residentKey": "preferred",
-        },
+        "pubKeyCredParams": [
+            {"type": "public-key", "alg": -7},
+            {"type": "public-key", "alg": -257},
+        ],
+        "authenticatorSelection": auth_sel,
         "excludeCredentials": [
             {"type": "public-key", "id": cid, "transports": ["internal"]}
             for cid in cred_ids
@@ -1695,7 +1723,7 @@ class DashboardHandler(BaseHTTPRequestHandler):
             if not adm_tok:
                 self.send_json(HTTPStatus.UNAUTHORIZED, {"ok": False, "error": "Admin authentication required"})
                 return
-            self._handle_admin_webauthn_register_options(adm_tok=adm_tok)
+            self._handle_admin_webauthn_register_options(adm_tok=adm_tok, body=body)
             return
 
         if path == "/api/admin/webauthn/register/verify":
@@ -2960,11 +2988,14 @@ class DashboardHandler(BaseHTTPRequestHandler):
             return None, None
         return u_row, s_row
 
-    def _handle_admin_webauthn_register_options(self, adm_tok: str) -> None:
+    def _handle_admin_webauthn_register_options(self, adm_tok: str, body: dict | None = None) -> None:
         _, rp_id = _extract_rp_context(self.headers)
         if not rp_id:
             self.send_json(HTTPStatus.BAD_REQUEST, {"ok": False, "error": "Cannot determine host RP ID."})
             return
+        mode = str((body or {}).get("mode") or "local").strip().lower()
+        if mode not in ("local", "compat"):
+            mode = "local"
         with DB_LOCK:
             adm_ok = CONN.execute("SELECT token FROM admin_sessions WHERE token = ?", (adm_tok,)).fetchone()
             u_row, _ = self._require_admin_user_row()
@@ -2981,10 +3012,10 @@ class DashboardHandler(BaseHTTPRequestHandler):
                 ]
             )
             CONN.commit()
-        opts = _build_webauthn_register_options(u_row["email"], u_row["username"], rp_id, ch_b64, [])
+        opts = _build_webauthn_register_options(u_row["email"], u_row["username"], rp_id, ch_b64, [], mode=mode)
         self.send_json(
             HTTPStatus.OK,
-            {"ok": True, "registeredCount": len(creds), "hasCredential": bool(creds), "publicKey": opts},
+            {"ok": True, "mode": mode, "registeredCount": len(creds), "hasCredential": bool(creds), "publicKey": opts},
         )
 
     def _handle_admin_webauthn_register_verify(self, body: dict, adm_tok: str) -> None:
@@ -3051,16 +3082,30 @@ class DashboardHandler(BaseHTTPRequestHandler):
             att_cid_b64 = _b64u_encode(auth_data[55 : 55 + cid_len])
             try:
                 cose_key, _ = _cbor_decode_item(auth_data, 55 + cid_len)
-                if not isinstance(cose_key, dict) or cose_key.get(1) != 2 or cose_key.get(3) != -7 or cose_key.get(-1) != 1:
-                    raise ValueError("Only ES256 (P-256) platform keys supported")
-                xb = cose_key.get(-2)
-                yb = cose_key.get(-3)
-                if not isinstance(xb, (bytes, bytearray)) or not isinstance(yb, (bytes, bytearray)) or len(xb) != 32 or len(yb) != 32:
-                    raise ValueError("Invalid P-256 coordinates")
-                x_int = int.from_bytes(xb, "big")
-                y_int = int.from_bytes(yb, "big")
-                if not _p256_on_curve(x_int, y_int):
-                    raise ValueError("Public key point not on curve")
+                if not isinstance(cose_key, dict):
+                    raise ValueError("Invalid COSE key")
+                kty = cose_key.get(1)
+                alg = cose_key.get(3)
+                if kty == 2 and alg == -7 and cose_key.get(-1) == 1:
+                    xb = cose_key.get(-2)
+                    yb = cose_key.get(-3)
+                    if not isinstance(xb, (bytes, bytearray)) or not isinstance(yb, (bytes, bytearray)) or len(xb) != 32 or len(yb) != 32:
+                        raise ValueError("Invalid P-256 coordinates")
+                    x_int = int.from_bytes(xb, "big")
+                    y_int = int.from_bytes(yb, "big")
+                    if not _p256_on_curve(x_int, y_int):
+                        raise ValueError("Public key point not on curve")
+                    stored_x = f"{x_int:064x}"
+                    stored_y = f"{y_int:064x}"
+                elif kty == 3 and alg == -257:
+                    nb = cose_key.get(-1)
+                    eb = cose_key.get(-2)
+                    if not isinstance(nb, (bytes, bytearray)) or not isinstance(eb, (bytes, bytearray)) or len(nb) < 128:
+                        raise ValueError("Invalid RSA modulus/exponent")
+                    stored_x = "rsa:" + bytes(nb).hex()
+                    stored_y = bytes(eb).hex()
+                else:
+                    raise ValueError("Only ES256 (-7) or RS256 (-257) keys supported")
             except Exception as exc:
                 CONN.commit()
                 self.send_json(HTTPStatus.BAD_REQUEST, {"ok": False, "error": f"Unsupported biometric key: {exc}"})
@@ -3073,7 +3118,7 @@ class DashboardHandler(BaseHTTPRequestHandler):
                 VALUES (?, ?, ?, ?, ?, ?)
                 ON CONFLICT(cred_id) DO UPDATE SET pub_x = excluded.pub_x, pub_y = excluded.pub_y, sign_count = excluded.sign_count
                 """,
-                (final_cid, u_row["email"], f"{x_int:064x}", f"{y_int:064x}", sign_count, utc_now_iso()),
+                (final_cid, u_row["email"], stored_x, stored_y, sign_count, utc_now_iso()),
             )
             CONN.commit()
         self.send_json(HTTPStatus.OK, {"ok": True, "credId": final_cid})
@@ -3169,7 +3214,14 @@ class DashboardHandler(BaseHTTPRequestHandler):
                 return
 
             digest = hashlib.sha256(auth_bytes + hashlib.sha256(cd_bytes).digest()).digest()
-            if not _p256_verify(int(cred_row["pub_x"], 16), int(cred_row["pub_y"], 16), digest, sig_bytes):
+            raw_px = str(cred_row["pub_x"])
+            raw_py = str(cred_row["pub_y"])
+            if raw_px.startswith("rsa:"):
+                n_hex = raw_px[4:]
+                sig_ok = _rs256_verify(int(n_hex, 16), len(n_hex) // 2, int(raw_py, 16), digest, sig_bytes)
+            else:
+                sig_ok = _p256_verify(int(raw_px, 16), int(raw_py, 16), digest, sig_bytes)
+            if not sig_ok:
                 CONN.commit()
                 self.send_json(HTTPStatus.UNAUTHORIZED, {"ok": False, "error": "Biometric signature verification failed."})
                 return
