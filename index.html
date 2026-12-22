@@ -52,42 +52,83 @@
       overflow-x: hidden;
     }
 
-    /* STATIC HARDWARE-FRIENDLY AURORA BACKDROP (Zero GPU repaint lag) */
+    /* FLAGSHIP GPU-COMPOSITED AURORA BACKDROP (Hardware layer, zero repaint lag) */
     body::before {
       content: "";
       position: fixed;
-      inset: 0;
+      inset: -14%;
       z-index: -1;
       pointer-events: none;
+      will-change: transform;
       background:
-        radial-gradient(60% 45% at 15% 10%, rgba(10, 132, 255, 0.22) 0%, transparent 65%),
-        radial-gradient(55% 42% at 88% 14%, rgba(191, 90, 242, 0.19) 0%, transparent 65%),
-        radial-gradient(50% 40% at 50% 90%, rgba(94, 92, 230, 0.14) 0%, transparent 68%);
+        radial-gradient(52% 42% at 18% 16%, rgba(10, 132, 255, 0.24) 0%, transparent 64%),
+        radial-gradient(48% 40% at 84% 18%, rgba(191, 90, 242, 0.21) 0%, transparent 64%),
+        radial-gradient(46% 38% at 50% 85%, rgba(94, 92, 230, 0.16) 0%, transparent 68%);
+      animation: iosAuroraDrift 18s ease-in-out infinite alternate;
+    }
+
+    @keyframes iosAuroraDrift {
+      0%   { transform: translate3d(-1.5%, -1%, 0) scale(1); }
+      50%  { transform: translate3d(1.8%, 1.2%, 0) scale(1.04); }
+      100% { transform: translate3d(-0.8%, 2%, 0) scale(1.02); }
+    }
+
+    @keyframes flagshipSheen {
+      0%, 62% { transform: translate3d(-135%, 0, 0) skewX(-22deg); opacity: 0; }
+      72%     { opacity: 1; }
+      100%    { transform: translate3d(235%, 0, 0) skewX(-22deg); opacity: 0; }
+    }
+
+    @keyframes iosCardRise {
+      from { opacity: 0; transform: translate3d(0, 16px, 0) scale(0.97); }
+      to   { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+    }
+
+    @keyframes creditPop {
+      0%   { transform: scale(1); filter: brightness(1); }
+      40%  { transform: scale(1.24); color: #FFD60A; filter: drop-shadow(0 0 10px rgba(255, 214, 10, 0.72)); }
+      100% { transform: scale(1); filter: brightness(1); }
+    }
+
+    @keyframes qrAuraPulse {
+      0%   { opacity: 0.42; transform: scale(0.985); }
+      100% { opacity: 0.85; transform: scale(1.02); }
+    }
+
+    @keyframes emblemBreath {
+      0%, 100% { box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.46), 0 8px 22px -6px rgba(10, 132, 255, 0.72); }
+      50%      { box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.6), 0 10px 28px -4px rgba(191, 90, 242, 0.78); }
     }
 
     @keyframes iosTabSlideIn {
-      from { opacity: 0; transform: translate3d(0, 10px, 0); }
-      to   { opacity: 1; transform: translate3d(0, 0, 0); }
+      from { opacity: 0; transform: translate3d(0, 14px, 0) scale(0.992); }
+      to   { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
     }
 
     @keyframes iosModalPop {
-      from { opacity: 0; transform: scale(0.95) translate3d(0, 8px, 0); }
+      from { opacity: 0; transform: scale(0.93) translate3d(0, 12px, 0); }
       to   { opacity: 1; transform: scale(1) translate3d(0, 0, 0); }
     }
 
     @keyframes iosToastIn {
-      from { opacity: 0; transform: translate3d(0, -14px, 0) scale(0.94); }
+      from { opacity: 0; transform: translate3d(0, -16px, 0) scale(0.92); }
       to   { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
     }
 
     @keyframes iosRippleExpand {
-      0%   { transform: scale(0.15); opacity: 0.72; }
-      100% { transform: scale(2.8); opacity: 0; }
+      0%   { transform: scale(0.12); opacity: 0.78; }
+      100% { transform: scale(2.9); opacity: 0; }
+    }
+
+    @keyframes iosRippleRingExpand {
+      0%   { transform: scale(0.22); opacity: 0.72; }
+      100% { transform: scale(3.15); opacity: 0; }
     }
 
     @keyframes tapSpring {
       0%   { transform: scale(1); }
-      38%  { transform: scale(0.93); filter: brightness(1.16); }
+      35%  { transform: scale(0.93); filter: brightness(1.18); }
+      72%  { transform: scale(1.015); }
       100% { transform: scale(1); filter: brightness(1); }
     }
 
@@ -97,11 +138,32 @@
 
     @keyframes pulse-dot {
       0%, 100% { opacity: 1; transform: scale(1); }
-      50%      { opacity: 0.55; transform: scale(1.15); }
+      50%      { opacity: 0.55; transform: scale(1.22); }
     }
 
     .tab-view:not(.hidden) {
-      animation: iosTabSlideIn 0.24s var(--ease-ios) both;
+      animation: iosTabSlideIn 0.28s var(--ease-ios) both;
+    }
+
+    .fx-rise {
+      animation: iosCardRise 0.42s var(--spring) both;
+      animation-delay: calc(var(--stagger, 0) * 48ms);
+    }
+
+    .credit-pop {
+      display: inline-block;
+      animation: creditPop 0.46s var(--spring) both;
+    }
+
+    .fx-reveal {
+      opacity: 0;
+      transform: translate3d(0, 18px, 0) scale(0.985);
+      transition: opacity 0.42s var(--ease-ios), transform 0.48s var(--spring);
+    }
+
+    .fx-reveal.in-view {
+      opacity: 1;
+      transform: translate3d(0, 0, 0) scale(1);
     }
 
     button, input, select { font-family: inherit; color: inherit; touch-action: manipulation; }
@@ -113,7 +175,7 @@
       touch-action: manipulation;
     }
     .is-tapped {
-      animation: tapSpring 0.26s var(--spring) both !important;
+      animation: tapSpring 0.3s var(--spring) both !important;
     }
     .btn.is-busy, button.is-busy {
       opacity: 0.78 !important;
@@ -150,7 +212,7 @@
       color: transparent;
     }
 
-    /* CLICK RIPPLE ELEMENT (Injected dynamically on pointerdown) */
+    /* CLICK RIPPLE + OUTER SHOCKWAVE RING (Injected dynamically on pointerdown) */
     .ios-ripple-host {
       position: relative;
       overflow: hidden;
@@ -160,18 +222,30 @@
       position: absolute;
       border-radius: 999px;
       pointer-events: none;
-      background: radial-gradient(circle, rgba(255, 255, 255, 0.72) 0%, rgba(100, 210, 255, 0.34) 55%, transparent 100%);
+      background: radial-gradient(circle, rgba(255, 255, 255, 0.76) 0%, rgba(100, 210, 255, 0.36) 52%, transparent 100%);
       animation: iosRippleExpand 0.46s var(--ease-ios) forwards;
       z-index: 3;
     }
 
-    /* FLOATING TOP HEADER (Fast GPU-safe surface) */
+    .ios-ripple-ring {
+      position: absolute;
+      border-radius: 999px;
+      pointer-events: none;
+      border: 1.5px solid rgba(100, 210, 255, 0.52);
+      animation: iosRippleRingExpand 0.52s var(--ease-ios) forwards;
+      z-index: 3;
+    }
+
+    /* FLOATING FROSTED TOP HEADER (Selective chrome blur, zero scroll lag) */
     .topbar {
       position: sticky;
       top: 0;
       z-index: 40;
-      background: rgba(11, 13, 22, 0.92);
-      border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+      background: rgba(11, 13, 22, 0.76);
+      backdrop-filter: blur(22px) saturate(185%);
+      -webkit-backdrop-filter: blur(22px) saturate(185%);
+      border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+      box-shadow: 0 10px 28px -18px rgba(0, 0, 0, 0.88);
     }
 
     .topbar-inner {
@@ -193,6 +267,8 @@
     }
 
     .brand-emblem {
+      position: relative;
+      overflow: hidden;
       width: 38px;
       height: 38px;
       border-radius: 12px;
@@ -205,8 +281,18 @@
       font-size: 15px;
       letter-spacing: -0.02em;
       color: #fff;
-      box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.4), 0 8px 22px -6px rgba(10, 132, 255, 0.72);
+      box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.44), 0 8px 22px -6px rgba(10, 132, 255, 0.72);
       flex-shrink: 0;
+      animation: emblemBreath 4.5s ease-in-out infinite;
+    }
+
+    .brand-emblem::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(115deg, transparent 22%, rgba(255, 255, 255, 0.36) 50%, transparent 78%);
+      pointer-events: none;
+      animation: flagshipSheen 7s ease-in-out infinite;
     }
 
     .brand-name {
@@ -315,9 +401,11 @@
     .command-nav-scroll {
       padding: 5px;
       border-radius: 999px;
-      background: rgba(20, 23, 38, 0.9);
-      border: 1px solid rgba(255, 255, 255, 0.13);
-      box-shadow: var(--inner-shine), 0 10px 24px -12px rgba(0, 0, 0, 0.78);
+      background: rgba(20, 23, 38, 0.72);
+      backdrop-filter: blur(20px) saturate(185%);
+      -webkit-backdrop-filter: blur(20px) saturate(185%);
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      box-shadow: var(--inner-shine), 0 12px 28px -12px rgba(0, 0, 0, 0.82);
       display: flex;
       align-items: center;
       gap: 4px;
@@ -385,8 +473,39 @@
         radial-gradient(circle at 92% 14%, rgba(10, 132, 255, 0.24), transparent 52%),
         radial-gradient(circle at 8% 88%, rgba(191, 90, 242, 0.18), transparent 55%),
         var(--bg-panel);
-      border: 1px solid rgba(255, 255, 255, 0.15);
-      box-shadow: var(--inner-shine), 0 18px 36px -18px rgba(0, 0, 0, 0.82);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      box-shadow: var(--inner-shine), inset 0 1px 0 rgba(100, 210, 255, 0.22), 0 18px 36px -18px rgba(0, 0, 0, 0.84);
+      transition: border-color 0.25s ease, box-shadow 0.28s ease;
+    }
+
+    .tactical-hero::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      background:
+        linear-gradient(90deg, transparent 5%, rgba(100, 210, 255, 0.42) 38%, rgba(191, 90, 242, 0.42) 64%, transparent 95%) top / 100% 1px no-repeat,
+        radial-gradient(300px circle at var(--mx, 50%) var(--my, 35%), rgba(100, 210, 255, 0.16), transparent 72%);
+      opacity: 0.45;
+      transition: opacity 0.28s ease;
+      z-index: 2;
+    }
+
+    .tactical-hero:hover::before, .tactical-hero.is-lit::before {
+      opacity: 1;
+    }
+
+    .tactical-hero::after {
+      content: "";
+      position: absolute;
+      top: -20%;
+      bottom: -20%;
+      left: 0;
+      width: 42%;
+      pointer-events: none;
+      background: linear-gradient(105deg, transparent 0%, rgba(255, 255, 255, 0.055) 50%, transparent 100%);
+      animation: flagshipSheen 7.5s ease-in-out infinite;
+      z-index: 2;
     }
 
     .eyebrow-row {
@@ -459,6 +578,8 @@
     }
 
     .tele-card {
+      position: relative;
+      overflow: hidden;
       border-radius: 20px;
       padding: 15px 16px;
       background: var(--bg-panel);
@@ -471,10 +592,23 @@
       transition: transform 0.24s var(--spring), border-color 0.2s ease, background-color 0.2s ease;
     }
 
+    .tele-card::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      background: radial-gradient(220px circle at var(--mx, 50%) var(--my, 50%), rgba(100, 210, 255, 0.15), transparent 72%);
+      opacity: 0;
+      transition: opacity 0.25s ease;
+      z-index: 2;
+    }
+
+    .tele-card:hover::before, .tele-card.is-lit::before { opacity: 1; }
+
     .tele-card:hover {
       transform: translateY(-3px);
-      border-color: rgba(100, 210, 255, 0.36);
-      background: rgba(34, 38, 60, 0.66);
+      border-color: rgba(100, 210, 255, 0.42);
+      background: rgba(34, 38, 60, 0.72);
     }
 
     .tele-label {
@@ -632,14 +766,31 @@
       flex-direction: column;
       justify-content: space-between;
       gap: 14px;
-      transition: transform 0.24s var(--spring), border-color 0.2s ease, box-shadow 0.22s ease;
+      transition: transform 0.26s var(--spring), border-color 0.22s ease, box-shadow 0.24s ease;
+    }
+
+    .tier-card::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      background:
+        linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.28), transparent) top / 85% 1px no-repeat,
+        radial-gradient(260px circle at var(--mx, 50%) var(--my, 50%), rgba(100, 210, 255, 0.16), rgba(191, 90, 242, 0.06) 45%, transparent 72%);
+      opacity: 0;
+      transition: opacity 0.26s ease;
+      z-index: 2;
+    }
+
+    .tier-card:hover::before, .tier-card.is-lit::before {
+      opacity: 1;
     }
 
     .tier-card:hover {
       transform: translateY(-4px) scale(1.012);
-      border-color: rgba(10, 132, 255, 0.58);
-      box-shadow: var(--inner-shine), 0 22px 42px -18px rgba(10, 132, 255, 0.45);
-      background: linear-gradient(155deg, rgba(42, 48, 76, 0.68), rgba(20, 24, 40, 0.78));
+      border-color: rgba(10, 132, 255, 0.62);
+      box-shadow: var(--inner-shine), 0 22px 42px -18px rgba(10, 132, 255, 0.48);
+      background: linear-gradient(155deg, rgba(42, 48, 76, 0.72), rgba(20, 24, 40, 0.82));
     }
 
     .tier-card:active {
@@ -647,14 +798,34 @@
     }
 
     .tier-card.featured {
-      border-color: rgba(255, 214, 10, 0.52);
-      background: linear-gradient(155deg, rgba(255, 159, 10, 0.16), rgba(94, 92, 230, 0.18), rgba(20, 22, 36, 0.74));
-      box-shadow: var(--inner-shine), 0 20px 44px -18px rgba(255, 159, 10, 0.35);
+      border-color: rgba(255, 214, 10, 0.56);
+      background: linear-gradient(155deg, rgba(255, 159, 10, 0.16), rgba(94, 92, 230, 0.18), rgba(20, 22, 36, 0.78));
+      box-shadow: var(--inner-shine), inset 0 1px 0 rgba(255, 214, 10, 0.28), 0 20px 44px -18px rgba(255, 159, 10, 0.38);
+    }
+
+    .tier-card.featured::before {
+      opacity: 0.4;
+      background:
+        linear-gradient(90deg, transparent, rgba(255, 214, 10, 0.55), transparent) top / 88% 1px no-repeat,
+        radial-gradient(260px circle at var(--mx, 50%) var(--my, 50%), rgba(255, 214, 10, 0.18), transparent 72%);
+    }
+
+    .tier-card.featured::after {
+      content: "";
+      position: absolute;
+      top: -20%;
+      bottom: -20%;
+      left: 0;
+      width: 44%;
+      pointer-events: none;
+      background: linear-gradient(108deg, transparent 0%, rgba(255, 235, 150, 0.085) 50%, transparent 100%);
+      animation: flagshipSheen 6s ease-in-out infinite;
+      z-index: 2;
     }
 
     .tier-card.featured:hover {
-      border-color: rgba(255, 214, 10, 0.8);
-      box-shadow: var(--inner-shine), 0 24px 48px -16px rgba(255, 159, 10, 0.5);
+      border-color: rgba(255, 214, 10, 0.85);
+      box-shadow: var(--inner-shine), 0 24px 48px -16px rgba(255, 159, 10, 0.55);
     }
 
     .tier-top {
@@ -797,12 +968,35 @@
     }
 
     .panel-box {
+      position: relative;
+      overflow: hidden;
       border-radius: 22px;
       padding: 20px;
       background: linear-gradient(160deg, rgba(26, 29, 48, 0.9), rgba(15, 17, 28, 0.94));
       border: 1px solid var(--border);
       box-shadow: var(--inner-shine), 0 16px 34px -18px rgba(0, 0, 0, 0.82);
-      transition: border-color 0.22s ease, box-shadow 0.22s ease;
+      transition: border-color 0.24s ease, box-shadow 0.24s ease;
+    }
+
+    .panel-box::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      background:
+        linear-gradient(90deg, transparent, rgba(100, 210, 255, 0.24), transparent) top / 78% 1px no-repeat,
+        radial-gradient(280px circle at var(--mx, 50%) var(--my, 20%), rgba(100, 210, 255, 0.1), transparent 72%);
+      opacity: 0.45;
+      transition: opacity 0.26s ease;
+      z-index: 2;
+    }
+
+    .panel-box:hover::before, .panel-box.is-lit::before {
+      opacity: 1;
+    }
+
+    .panel-box:hover {
+      border-color: rgba(100, 210, 255, 0.24);
     }
 
     .field-label {
@@ -900,14 +1094,28 @@
     .pay-shell { max-width: 520px; margin: 0 auto; }
 
     .qr-only-box {
+      position: relative;
+      z-index: 1;
       width: 236px;
       height: 236px;
       margin: 14px auto 16px;
       padding: 12px;
       border-radius: 22px;
       background: #ffffff;
-      box-shadow: 0 18px 40px -12px rgba(10, 132, 255, 0.35), 0 12px 28px -8px rgba(0, 0, 0, 0.78);
+      box-shadow: 0 18px 40px -12px rgba(10, 132, 255, 0.38), 0 12px 28px -8px rgba(0, 0, 0, 0.78);
       transition: transform 0.3s var(--spring);
+    }
+
+    .qr-only-box::before {
+      content: "";
+      position: absolute;
+      inset: -5px;
+      border-radius: 27px;
+      z-index: -1;
+      pointer-events: none;
+      background: linear-gradient(135deg, rgba(100, 210, 255, 0.65), rgba(94, 92, 230, 0.62), rgba(255, 214, 10, 0.52));
+      filter: blur(11px);
+      animation: qrAuraPulse 3.2s ease-in-out infinite alternate;
     }
 
     .qr-only-box:hover { transform: scale(1.02); }
@@ -1095,13 +1303,15 @@
       pointer-events: auto;
       padding: 11px 18px;
       border-radius: 999px;
-      background: rgba(18, 21, 34, 0.95);
-      border: 1px solid rgba(100, 210, 255, 0.5);
+      background: rgba(18, 21, 34, 0.8);
+      backdrop-filter: blur(20px) saturate(185%);
+      -webkit-backdrop-filter: blur(20px) saturate(185%);
+      border: 1px solid rgba(100, 210, 255, 0.54);
       color: var(--fg);
       font-size: 12.5px;
       font-weight: 600;
-      box-shadow: var(--inner-shine), 0 12px 28px rgba(0, 0, 0, 0.85);
-      animation: iosToastIn 0.26s var(--spring) both;
+      box-shadow: var(--inner-shine), 0 14px 32px rgba(0, 0, 0, 0.85);
+      animation: iosToastIn 0.28s var(--spring) both;
     }
 
     .toast.warn { border-color: rgba(255, 214, 10, 0.7); color: #ffe066; }
@@ -1125,19 +1335,38 @@
       max-width: 440px;
       margin: 26px auto 44px;
       padding: 0 14px;
-      animation: iosTabSlideIn 0.26s var(--ease-ios) both;
+      animation: iosTabSlideIn 0.28s var(--ease-ios) both;
     }
 
     .auth-glass-card {
+      position: relative;
+      overflow: hidden;
       border-radius: 28px;
       padding: 24px 20px;
       background:
         radial-gradient(circle at 85% 10%, rgba(191, 90, 242, 0.18), transparent 55%),
         radial-gradient(circle at 15% 90%, rgba(10, 132, 255, 0.18), transparent 55%),
-        rgba(19, 22, 37, 0.94);
-      border: 1px solid rgba(255, 255, 255, 0.16);
-      box-shadow: var(--inner-shine), 0 24px 52px -18px rgba(0, 0, 0, 0.9);
+        rgba(19, 22, 37, 0.8);
+      backdrop-filter: blur(22px) saturate(180%);
+      -webkit-backdrop-filter: blur(22px) saturate(180%);
+      border: 1px solid rgba(255, 255, 255, 0.17);
+      box-shadow: var(--inner-shine), inset 0 1px 0 rgba(100, 210, 255, 0.2), 0 24px 52px -18px rgba(0, 0, 0, 0.9);
     }
+
+    .auth-glass-card::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      background:
+        linear-gradient(90deg, transparent, rgba(100, 210, 255, 0.45), rgba(191, 90, 242, 0.45), transparent) top / 90% 1px no-repeat,
+        radial-gradient(300px circle at var(--mx, 50%) var(--my, 30%), rgba(100, 210, 255, 0.14), transparent 72%);
+      opacity: 0.55;
+      transition: opacity 0.26s ease;
+      z-index: 2;
+    }
+
+    .auth-glass-card:hover::before, .auth-glass-card.is-lit::before { opacity: 1; }
 
     .auth-tabs {
       display: grid;
@@ -1246,13 +1475,26 @@
       background: rgba(255, 255, 255, 0.05);
       border: 1px solid rgba(255, 255, 255, 0.12);
       text-align: left;
-      transition: transform 0.2s var(--spring), border-color 0.18s ease, background-color 0.18s ease;
+      transition: transform 0.22s var(--spring), border-color 0.2s ease, background-color 0.2s ease;
     }
 
+    .credit-price-row::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      background: radial-gradient(220px circle at var(--mx, 50%) var(--my, 50%), rgba(255, 214, 10, 0.16), transparent 72%);
+      opacity: 0;
+      transition: opacity 0.24s ease;
+      z-index: 2;
+    }
+
+    .credit-price-row:hover::after, .credit-price-row.is-lit::after { opacity: 1; }
+
     .credit-price-row:hover {
-      border-color: rgba(255, 214, 10, 0.55);
-      background: rgba(255, 159, 10, 0.12);
-      transform: translateY(-1px);
+      border-color: rgba(255, 214, 10, 0.58);
+      background: rgba(255, 159, 10, 0.13);
+      transform: translateY(-2px);
     }
 
     .credit-price-row:active { transform: scale(0.97); }
@@ -2762,8 +3004,9 @@
                   ? `Wallet Ready (${priceInr} Cr)`
                   : `${priceInr} Credits (${formatAmount(priceInr)})`;
           const footerRight = state.vipMode ? "Claim Free" : activeBot ? "Order Active" : canAfford ? "Deploy with Credits" : "Add Credits";
+          const playStagger = grid.dataset.entered !== "1";
           return `
-          <button type="button" class="tier-card ${plan.featured ? "featured" : ""}" data-plan-id="${plan.id}">
+          <button type="button" class="tier-card ${plan.featured ? "featured" : ""} ${playStagger ? "fx-rise" : ""}" style="--stagger:${idx};" data-plan-id="${plan.id}">
             <div class="tier-top">
               <div>
                 <span class="hud-tag ${state.vipMode ? "hud-tag-gold" : plan.featured ? "hud-tag-gold" : "hud-tag-red"}" style="margin-bottom:6px;display:inline-block;">${state.vipMode ? "★ VIP FREE" : plan.tier}</span>
@@ -2782,6 +3025,12 @@
           </button>
         `;
         }).join("");
+        if (grid.dataset.entered !== "1") {
+          grid.dataset.entered = "1";
+          if (typeof setTimeout === "function") {
+            setTimeout(() => grid.querySelectorAll(".tier-card.fx-rise").forEach(c => c.classList.remove("fx-rise")), 820);
+          }
+        }
 
         grid.querySelectorAll(".tier-card").forEach(btn => {
           btn.addEventListener("click", () => {
@@ -2801,7 +3050,18 @@
       function renderProfile() {
         applyAuthGateUi();
         const name = state.username || "Guild Leader";
-        document.getElementById("hud-credits-val").textContent = state.credits;
+        const creditsValEl = document.getElementById("hud-credits-val");
+        if (creditsValEl) {
+          const prevCr = creditsValEl.dataset.lastCredits;
+          const nextCr = String(state.credits);
+          creditsValEl.textContent = nextCr;
+          if (prevCr !== undefined && prevCr !== nextCr) {
+            creditsValEl.classList.remove("credit-pop");
+            if (typeof creditsValEl.offsetWidth === "number") void creditsValEl.offsetWidth;
+            creditsValEl.classList.add("credit-pop");
+          }
+          creditsValEl.dataset.lastCredits = nextCr;
+        }
         const modalWalletEl = document.getElementById("modal-wallet-balance");
         if (modalWalletEl) modalWalletEl.textContent = state.credits;
         document.getElementById("settings-name-input").value = name;
@@ -3258,6 +3518,16 @@
         }
         const qrSrc = state.customQrDataUrl || "assets/payment-qr.png";
         try { const warm = new Image(); warm.src = qrSrc; } catch {}
+        const creditRows = document.querySelectorAll("#buy-credits-price-list .credit-price-row");
+        creditRows.forEach((row, idx) => {
+          row.style.setProperty("--stagger", String(idx));
+          row.classList.remove("fx-rise");
+          if (typeof row.offsetWidth === "number") void row.offsetWidth;
+          row.classList.add("fx-rise");
+        });
+        if (typeof setTimeout === "function") {
+          setTimeout(() => creditRows.forEach(row => row.classList.remove("fx-rise")), 820);
+        }
         openModal("buy-credits-modal", triggerEl);
       }
 
@@ -4638,15 +4908,16 @@
       });
       document.getElementById("settings-logout-btn").addEventListener("click", doLogout);
 
-      // Instant Click Spring & Radial Ripple Feedback across all interactive controls
+      // Flagship Effects: Dual-Ring Haptic Tap Ripple, Interactive Pointer Spotlight & Scroll Reveals
       if (typeof document.addEventListener === "function") {
         let lastRippleTs = 0;
         const triggerTapFeedback = (target, clientX, clientY) => {
           if (!target || target.disabled) return;
+          target.classList.remove("fx-rise");
           target.classList.remove("is-tapped");
           if (typeof target.offsetWidth === "number") void target.offsetWidth;
           target.classList.add("is-tapped");
-          setTimeout(() => target.classList.remove("is-tapped"), 280);
+          setTimeout(() => target.classList.remove("is-tapped"), 320);
           const rect = typeof target.getBoundingClientRect === "function" ? target.getBoundingClientRect() : null;
           if (!rect || !rect.width || !rect.height) return;
           const size = Math.max(rect.width, rect.height) * 1.15;
@@ -4660,6 +4931,15 @@
           rip.style.top = y + "px";
           target.appendChild(rip);
           setTimeout(() => rip.remove(), 480);
+
+          const ring = document.createElement("span");
+          ring.className = "ios-ripple-ring";
+          ring.style.width = size + "px";
+          ring.style.height = size + "px";
+          ring.style.left = x + "px";
+          ring.style.top = y + "px";
+          target.appendChild(ring);
+          setTimeout(() => ring.remove(), 540);
         };
         const tapSelector = ".btn, .tier-card, .credit-price-row, .cmd-tab, .auth-tab, .preset-chip, .hud-chip, .filter-pill, .icon-btn, .step-btn, .modal-close, .faq-q, .region-pill, .pw-toggle-btn, .text-link-btn, [data-pick-user]";
         document.addEventListener("pointerdown", e => {
@@ -4673,6 +4953,85 @@
           const target = e.target && e.target.closest ? e.target.closest(tapSelector) : null;
           if (target) triggerTapFeedback(target, e.clientX, e.clientY);
         }, { passive: true });
+
+        // rAF-throttled interactive pointer & touch spotlight tracking
+        const spotSelector = ".tactical-hero, .tier-card, .tele-card, .panel-box, .auth-glass-card, .credit-price-row";
+        let spotScheduled = false;
+        let pendingSpot = null;
+        let activeLitEl = null;
+        let litClearTimer = 0;
+        const scheduleSpot = (el, x, y, autoClearMs) => {
+          pendingSpot = { el, x, y, autoClearMs };
+          if (spotScheduled) return;
+          spotScheduled = true;
+          const raf = typeof requestAnimationFrame === "function" ? requestAnimationFrame : (fn => setTimeout(fn, 0));
+          raf(() => {
+            spotScheduled = false;
+            const job = pendingSpot;
+            pendingSpot = null;
+            if (!job || !job.el || typeof job.el.getBoundingClientRect !== "function") return;
+            const r = job.el.getBoundingClientRect();
+            if (!r || !r.width || !r.height) return;
+            job.el.style.setProperty("--mx", Math.round(job.x - r.left) + "px");
+            job.el.style.setProperty("--my", Math.round(job.y - r.top) + "px");
+            if (activeLitEl && activeLitEl !== job.el) activeLitEl.classList.remove("is-lit");
+            activeLitEl = job.el;
+            job.el.classList.add("is-lit");
+            if (litClearTimer) clearTimeout(litClearTimer);
+            if (job.autoClearMs) {
+              litClearTimer = setTimeout(() => {
+                if (job.el) job.el.classList.remove("is-lit");
+              }, job.autoClearMs);
+            }
+          });
+        };
+        document.addEventListener("pointermove", e => {
+          if (e.pointerType === "touch") return;
+          const el = e.target && e.target.closest ? e.target.closest(spotSelector) : null;
+          if (!el) {
+            if (activeLitEl) { activeLitEl.classList.remove("is-lit"); activeLitEl = null; }
+            return;
+          }
+          scheduleSpot(el, e.clientX, e.clientY, 0);
+        }, { passive: true });
+        document.addEventListener("pointerdown", e => {
+          const el = e.target && e.target.closest ? e.target.closest(spotSelector) : null;
+          if (el) scheduleSpot(el, e.clientX, e.clientY, 460);
+        }, { passive: true });
+      }
+
+      // GPU Scroll Reveal choreography (browser IntersectionObserver with instant viewport + fallback guarantee)
+      if (typeof IntersectionObserver === "function" && typeof document.querySelectorAll === "function") {
+        const revealEls = document.querySelectorAll(".hero-grid .tele-card, .deploy-grid .panel-box, .steps-list .step-row");
+        if (revealEls.length) {
+          const vh = (typeof window !== "undefined" && window.innerHeight) || 900;
+          const settleReveal = el => {
+            el.classList.add("in-view");
+            setTimeout(() => {
+              el.classList.remove("fx-reveal", "in-view");
+              el.style.transitionDelay = "";
+            }, 640);
+          };
+          const io = new IntersectionObserver(entries => {
+            entries.forEach(entry => {
+              if (entry.isIntersecting) {
+                settleReveal(entry.target);
+                io.unobserve(entry.target);
+              }
+            });
+          }, { threshold: 0.08, rootMargin: "0px 0px -16px 0px" });
+          revealEls.forEach((el, idx) => {
+            const rect = typeof el.getBoundingClientRect === "function" ? el.getBoundingClientRect() : null;
+            if (rect && rect.top < vh * 0.95) {
+              settleReveal(el);
+            } else {
+              el.style.transitionDelay = Math.min(idx % 4, 3) * 45 + "ms";
+              el.classList.add("fx-reveal");
+              io.observe(el);
+            }
+          });
+          setTimeout(() => revealEls.forEach(settleReveal), 900);
+        }
       }
 
       // Notifications toggle & Service Worker
