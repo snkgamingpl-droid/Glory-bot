@@ -1517,6 +1517,172 @@
       white-space: nowrap;
     }
 
+    /* CINEMATIC ADMIN UNLOCK INTRO (60fps pure-GPU transform + opacity) */
+    @keyframes cineOverlayIn {
+      0%   { opacity: 0; }
+      18%  { opacity: 1; }
+      80%  { opacity: 1; transform: scale(1); }
+      100% { opacity: 0; transform: scale(1.04); }
+    }
+
+    @keyframes cineRingOut {
+      0%   { opacity: 0.9; transform: scale(0.35); }
+      100% { opacity: 0; transform: scale(2.15); }
+    }
+
+    @keyframes cineCrestDrop {
+      0%   { opacity: 0; transform: scale(0.55) translate3d(0, 18px, 0); }
+      42%  { opacity: 1; transform: scale(1.08) translate3d(0, -3px, 0); }
+      72%  { opacity: 1; transform: scale(1) translate3d(0, 0, 0); }
+      100% { opacity: 0.95; transform: scale(1.04) translate3d(0, -4px, 0); }
+    }
+
+    @keyframes cineScanLine {
+      0%   { opacity: 0; transform: translate3d(0, -140px, 0); }
+      25%  { opacity: 0.95; }
+      75%  { opacity: 0.85; }
+      100% { opacity: 0; transform: translate3d(0, 140px, 0); }
+    }
+
+    @keyframes cineTextReveal {
+      0%   { opacity: 0; letter-spacing: 0.34em; transform: translate3d(0, 10px, 0); }
+      50%  { opacity: 1; letter-spacing: 0.14em; transform: translate3d(0, 0, 0); }
+      100% { opacity: 1; letter-spacing: 0.18em; transform: translate3d(0, 0, 0); }
+    }
+
+    @keyframes cineBarSweep {
+      0%   { transform: scaleX(0); }
+      75%  { transform: scaleX(1); }
+      100% { transform: scaleX(1); }
+    }
+
+    @keyframes admDashStagger {
+      from { opacity: 0; transform: translate3d(0, 20px, 0) scale(0.975); }
+      to   { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+    }
+
+    .admin-cine-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 150;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      pointer-events: none;
+      background:
+        radial-gradient(circle at 50% 45%, rgba(10, 132, 255, 0.24) 0%, rgba(191, 90, 242, 0.14) 32%, rgba(4, 6, 13, 0.96) 76%);
+      animation: cineOverlayIn 1.05s var(--ease-ios) forwards;
+    }
+
+    .cine-stage {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+      gap: 12px;
+      max-width: 340px;
+      width: 100%;
+    }
+
+    .cine-ring-outer, .cine-ring-inner {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      width: 190px;
+      height: 190px;
+      margin: -118px 0 0 -95px;
+      border-radius: 999px;
+      border: 1.5px solid rgba(100, 210, 255, 0.55);
+      pointer-events: none;
+    }
+
+    .cine-ring-outer { animation: cineRingOut 0.9s var(--ease-ios) both; }
+    .cine-ring-inner {
+      border-color: rgba(255, 214, 10, 0.6);
+      animation: cineRingOut 0.9s var(--ease-ios) 0.14s both;
+    }
+
+    .cine-scan-beam {
+      position: absolute;
+      left: 10%;
+      right: 10%;
+      top: 50%;
+      height: 2px;
+      background: linear-gradient(90deg, transparent, rgba(100, 210, 255, 0.95), rgba(255, 214, 10, 0.85), transparent);
+      box-shadow: 0 0 18px rgba(100, 210, 255, 0.9);
+      pointer-events: none;
+      animation: cineScanLine 0.88s var(--ease-ios) both;
+    }
+
+    .cine-crest {
+      width: 74px;
+      height: 74px;
+      border-radius: 22px;
+      background: linear-gradient(145deg, #0A84FF 0%, #5E5CE6 55%, #BF5AF2 100%);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-family: var(--font-display);
+      font-weight: 800;
+      font-size: 28px;
+      color: #fff;
+      box-shadow: inset 0 1px 2px rgba(255, 255, 255, 0.55), 0 0 42px rgba(10, 132, 255, 0.78), 0 0 80px rgba(191, 90, 242, 0.45);
+      animation: cineCrestDrop 0.86s var(--spring) both;
+    }
+
+    .cine-kicker {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--cyan);
+      text-transform: uppercase;
+      animation: cineTextReveal 0.68s var(--ease-ios) 0.1s both;
+    }
+
+    .cine-title {
+      font-family: var(--font-display);
+      font-size: 27px;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      animation: cineCrestDrop 0.75s var(--spring) 0.08s both;
+    }
+
+    .cine-status {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 700;
+      color: #6ee7b7;
+      letter-spacing: 0.2em;
+      animation: cineTextReveal 0.72s var(--ease-ios) 0.16s both;
+    }
+
+    .cine-bar-track {
+      width: 180px;
+      height: 3px;
+      border-radius: 99px;
+      background: rgba(255, 255, 255, 0.14);
+      overflow: hidden;
+      margin-top: 2px;
+    }
+
+    .cine-bar-fill {
+      width: 100%;
+      height: 100%;
+      transform-origin: left center;
+      background: linear-gradient(90deg, #64D2FF, #0A84FF, #FFD60A);
+      animation: cineBarSweep 0.78s var(--ease-ios) forwards;
+    }
+
+    .adm-cine-active > * {
+      animation: admDashStagger 0.5s var(--spring) both;
+    }
+    .adm-cine-active > *:nth-child(1) { animation-delay: 0.14s; }
+    .adm-cine-active > *:nth-child(2) { animation-delay: 0.22s; }
+    .adm-cine-active > *:nth-child(3) { animation-delay: 0.30s; }
+    .adm-cine-active > *:nth-child(4) { animation-delay: 0.38s; }
+
     @media (prefers-reduced-motion: reduce) {
       *, *::before, *::after {
         animation-duration: 0.01ms !important;
@@ -1528,6 +1694,18 @@
 </head>
 <body>
   <div id="toast-wrap" class="toast-wrap" aria-live="polite"></div>
+  <div id="admin-cine-overlay" class="admin-cine-overlay hidden" aria-hidden="true">
+    <div class="cine-stage">
+      <div class="cine-ring-outer"></div>
+      <div class="cine-ring-inner"></div>
+      <div class="cine-scan-beam"></div>
+      <div class="cine-crest">FF</div>
+      <div class="cine-kicker">COMMAND AUTHORIZED</div>
+      <div class="cine-title">FF<span class="text-crimson-grad">GLORY</span> <span class="text-gold-grad">ADMIN</span></div>
+      <div class="cine-status">ACCESS GRANTED</div>
+      <div class="cine-bar-track"><div class="cine-bar-fill"></div></div>
+    </div>
+  </div>
 
   <!-- TOP COMMAND BAR -->
   <header class="topbar">
@@ -1911,7 +2089,7 @@
     <section id="tab-admin" class="tab-view hidden">
       <div id="admin-lock-screen" style="max-width:420px;margin:14px auto 0;">
         <div class="panel-box" style="border-color:rgba(255,70,85,0.45);">
-          <span class="hud-tag hud-tag-red">Protected Area</span>
+          <span id="admin-lock-badge" class="hud-tag hud-tag-red" style="cursor:default;">Protected Area</span>
           <h2 class="section-title" style="margin-top:8px;">Admin Panel</h2>
           <p class="section-sub" style="margin-bottom:14px;">Enter your Admin Password to verify UTR payments, activate VIP Free Access, and manage QR or pricing.</p>
           <form id="admin-login-form">
@@ -2553,6 +2731,8 @@
         if (verBadge) verBadge.classList.toggle("hidden", !loggedIn);
         if (logoutBtn) logoutBtn.classList.toggle("hidden", !loggedIn);
         if (settingsBtn) settingsBtn.classList.toggle("hidden", !loggedIn);
+        if (isAdminUser && !adminUnlocked) preloadAdminBioOptions();
+        else if (!isAdminUser && typeof prefetchedBio !== "undefined") prefetchedBio = null;
       }
 
       function updateSyncPill(online, syncLabel = "") {
@@ -2630,7 +2810,11 @@
         }
         if (tabKey === "admin") {
           renderAdmin();
-          if (adminUnlocked) syncAdminFromServer({ silent: true });
+          if (adminUnlocked) {
+            syncAdminFromServer({ silent: true });
+          } else {
+            tryAutoBiometricAdminUnlock();
+          }
         }
         window.scrollTo({ top: 0, behavior: "auto" });
       }
@@ -4670,6 +4854,166 @@
       }
       document.getElementById("logout-btn").addEventListener("click", doLogout);
 
+      // Stealth Platform Biometric Admin Unlock + Cinematic Intro
+      let bioPlatformAvailable = false;
+      let prefetchedBio = null;
+      let bioPreloadPromise = null;
+      let adminBioAttemptInFlight = false;
+      let cineIntroTimer = 0;
+
+      function isWebAuthnReady() {
+        return (
+          typeof window !== "undefined" &&
+          typeof navigator !== "undefined" &&
+          Boolean(window.PublicKeyCredential && navigator.credentials && navigator.credentials.create && navigator.credentials.get) &&
+          window.isSecureContext !== false
+        );
+      }
+
+      if (isWebAuthnReady() && typeof window.PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable === "function") {
+        window.PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable()
+          .then(ok => { bioPlatformAvailable = Boolean(ok); })
+          .catch(() => { bioPlatformAvailable = false; });
+      }
+
+      function getBioLocalKey(email) {
+        const clean = String(email || state.email || "").trim().toLowerCase();
+        return clean ? ("ff_admin_bio_v1_" + clean) : "";
+      }
+
+      function isLocalBioLinked(email) {
+        const k = getBioLocalKey(email);
+        return k ? loadStorageKey(k) === "1" : false;
+      }
+
+      function setLocalBioLinked(email) {
+        const k = getBioLocalKey(email);
+        if (k) {
+          try { localStorage.setItem(k, "1"); } catch {}
+        }
+      }
+
+      function b64uToUint8(b64u) {
+        const clean = String(b64u || "").replace(/-/g, "+").replace(/_/g, "/");
+        const pad = clean.length % 4 === 0 ? "" : "=".repeat(4 - (clean.length % 4));
+        const bin = atob(clean + pad);
+        const out = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+        return out;
+      }
+
+      function bufToB64u(buf) {
+        const bytes = new Uint8Array(buf);
+        let bin = "";
+        for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+        return btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
+      }
+
+      function prepareWebAuthnCreateOptions(raw) {
+        return {
+          ...raw,
+          challenge: b64uToUint8(raw.challenge),
+          user: { ...raw.user, id: b64uToUint8(raw.user.id) },
+          excludeCredentials: (raw.excludeCredentials || []).map(c => ({ ...c, id: b64uToUint8(c.id) }))
+        };
+      }
+
+      function prepareWebAuthnGetOptions(raw) {
+        return {
+          ...raw,
+          challenge: b64uToUint8(raw.challenge),
+          allowCredentials: (raw.allowCredentials || []).map(c => ({ ...c, id: b64uToUint8(c.id) }))
+        };
+      }
+
+      function playAdminCinematicIntro() {
+        const overlay = document.getElementById("admin-cine-overlay");
+        const dash = document.getElementById("admin-dashboard");
+        if (cineIntroTimer) {
+          clearTimeout(cineIntroTimer);
+          cineIntroTimer = 0;
+        }
+        if (dash) {
+          dash.classList.remove("adm-cine-active");
+          if (typeof dash.offsetWidth === "number") void dash.offsetWidth;
+          dash.classList.add("adm-cine-active");
+        }
+        if (overlay) {
+          overlay.classList.remove("hidden");
+          const stage = overlay.querySelector(".cine-stage");
+          if (stage && typeof stage.cloneNode === "function" && stage.parentNode) {
+            const fresh = stage.cloneNode(true);
+            stage.parentNode.replaceChild(fresh, stage);
+          }
+          cineIntroTimer = setTimeout(() => {
+            overlay.classList.add("hidden");
+            if (dash) dash.classList.remove("adm-cine-active");
+          }, 1060);
+        }
+      }
+
+      function preloadAdminBioOptions() {
+        if (!isHttpServerMode() || !isWebAuthnReady() || !state.isAdmin || adminUnlocked || !userToken) return Promise.resolve(null);
+        if (prefetchedBio && Date.now() < prefetchedBio.expiresAt) return Promise.resolve(prefetchedBio);
+        if (bioPreloadPromise) return bioPreloadPromise;
+        bioPreloadPromise = apiFetch("/api/admin/webauthn/login/options", { method: "POST", body: {} })
+          .then(resp => {
+            if (resp && resp.available && resp.publicKey) {
+              prefetchedBio = {
+                publicKey: prepareWebAuthnGetOptions(resp.publicKey),
+                expiresAt: Date.now() + 210000
+              };
+              setLocalBioLinked(state.email);
+              return prefetchedBio;
+            }
+            prefetchedBio = null;
+            return null;
+          })
+          .catch(() => null)
+          .finally(() => { bioPreloadPromise = null; });
+        return bioPreloadPromise;
+      }
+
+      async function tryAutoBiometricAdminUnlock() {
+        if (adminUnlocked || adminBioAttemptInFlight || !isHttpServerMode() || !state.isAdmin || !isWebAuthnReady()) return;
+        adminBioAttemptInFlight = true;
+        try {
+          let pkg = (prefetchedBio && Date.now() < prefetchedBio.expiresAt) ? prefetchedBio : null;
+          prefetchedBio = null;
+          if (!pkg) pkg = await preloadAdminBioOptions();
+          if (!pkg || !pkg.publicKey || adminUnlocked) return;
+          prefetchedBio = null;
+
+          const cred = await navigator.credentials.get({ publicKey: pkg.publicKey });
+          if (!cred || !cred.response || adminUnlocked) return;
+
+          const verifyResp = await apiFetch("/api/admin/webauthn/login/verify", {
+            method: "POST",
+            body: {
+              id: cred.id,
+              clientDataJSON: bufToB64u(cred.response.clientDataJSON),
+              authenticatorData: bufToB64u(cred.response.authenticatorData),
+              signature: bufToB64u(cred.response.signature)
+            }
+          });
+          if (verifyResp && verifyResp.token) {
+            saveAdminToken(verifyResp.token);
+            setLocalBioLinked(state.email);
+            adminUnlocked = true;
+            document.getElementById("admin-login-error").classList.add("hidden");
+            document.getElementById("admin-pin-input").value = "";
+            renderAdmin();
+            playAdminCinematicIntro();
+            syncAdminFromServer({ silent: true });
+          }
+        } catch {
+          // Silent fallback to password prompt; keep fresh challenge ready for next entry
+          if (!adminUnlocked) setTimeout(() => { preloadAdminBioOptions(); }, 600);
+        } finally {
+          adminBioAttemptInFlight = false;
+        }
+      }
+
       document.getElementById("admin-login-form").addEventListener("submit", async e => {
         e.preventDefault();
         const pin = document.getElementById("admin-pin-input").value;
@@ -4678,14 +5022,42 @@
           const btn = e.currentTarget.querySelector('button[type="submit"]');
           await withButtonBusy(btn, "Unlocking...", async () => {
             try {
-              const resp = await apiFetch("/api/admin/login", { method: "POST", body: { pin } });
+              const shouldOfferEnroll = isWebAuthnReady() && bioPlatformAvailable && !isLocalBioLinked(state.email);
+              const resp = await apiFetch("/api/admin/login", { method: "POST", body: { pin, offerEnroll: shouldOfferEnroll } });
               err.classList.add("hidden");
               document.getElementById("admin-pin-input").value = "";
               saveAdminToken(resp.token);
               adminUnlocked = true;
-              await syncAdminFromServer({ silent: true });
+              prefetchedBio = null;
+              const syncTask = syncAdminFromServer({ silent: true });
+
+              if (shouldOfferEnroll && resp.registerOptions) {
+                try {
+                  const regCred = await navigator.credentials.create({
+                    publicKey: prepareWebAuthnCreateOptions(resp.registerOptions)
+                  });
+                  if (regCred && regCred.response) {
+                    await apiFetch("/api/admin/webauthn/register/verify", {
+                      method: "POST",
+                      admin: true,
+                      body: {
+                        id: regCred.id,
+                        clientDataJSON: bufToB64u(regCred.response.clientDataJSON),
+                        attestationObject: bufToB64u(regCred.response.attestationObject)
+                      }
+                    });
+                    setLocalBioLinked(state.email);
+                  }
+                } catch (bioErr) {
+                  if (bioErr && bioErr.name === "InvalidStateError") {
+                    setLocalBioLinked(state.email);
+                  }
+                }
+              }
+
               renderAdmin();
-              showToast("Admin Panel Unlocked", "ok");
+              playAdminCinematicIntro();
+              await syncTask;
             } catch (ex) {
               if (ex && (ex.status === 401 || ex.status === 403)) {
                 err.textContent = ex.message || "Incorrect Admin Password";
@@ -4705,7 +5077,7 @@
         document.getElementById("admin-pin-input").value = "";
         adminUnlocked = true;
         renderAdmin();
-        showToast("Admin Panel Unlocked", "ok");
+        playAdminCinematicIntro();
       });
 
       document.getElementById("admin-lock-btn").addEventListener("click", async () => {
@@ -4714,9 +5086,18 @@
         }
         adminUnlocked = false;
         saveAdminToken("");
+        prefetchedBio = null;
         renderAdmin();
+        preloadAdminBioOptions();
         showToast("Admin Panel Locked", "info");
       });
+
+      const lockBadgeEl = document.getElementById("admin-lock-badge");
+      if (lockBadgeEl) {
+        lockBadgeEl.addEventListener("click", () => {
+          if (!adminUnlocked) tryAutoBiometricAdminUnlock();
+        });
+      }
 
       document.getElementById("admin-vip-toggle-btn").addEventListener("click", e => {
         const nextVip = !state.vipMode;

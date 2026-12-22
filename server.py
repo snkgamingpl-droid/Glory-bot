@@ -368,6 +368,241 @@ def is_admin_pin_valid(entered: str, stored_pin: str) -> bool:
     return hmac.compare_digest(clean, stored_clean)
 
 
+# ---------------------------------------------------------------------------
+# Pure-Python Stdlib WebAuthn Helpers (CBOR + secp256r1 / ES256 verification)
+# ---------------------------------------------------------------------------
+_P256_P = 0xFFFFFFFF00000001000000000000000000000000FFFFFFFFFFFFFFFFFFFFFFFF
+_P256_A = _P256_P - 3
+_P256_B = 0x5AC635D8AA3A93E7B3EBBD55769886BC651D06B0CC53B0F63BCE3C3E27D2604B
+_P256_N = 0xFFFFFFFF00000000FFFFFFFFFFFFFFFFBCE6FAADA7179E84F3B9CAC2FC632551
+_P256_G = (
+    0x6B17D1F2E12C4247F8BCE6E563A440F277037D812DEB33A0F4A13945D898C296,
+    0x4FE342E2FE1A7F9B8EE7EB4A7C0F9E162BCE33576B315ECECBB6406837BF51F5,
+)
+
+
+def _b64u_encode(raw: bytes) -> str:
+    return base64.urlsafe_b64encode(raw).decode("ascii").rstrip("=")
+
+
+def _b64u_decode(val: str) -> bytes:
+    clean = (val or "").strip()
+    if not clean:
+        return b""
+    pad = "=" * ((4 - len(clean) % 4) % 4)
+    return base64.urlsafe_b64decode(clean + pad)
+
+
+def _cbor_read_uint(buf: bytes, idx: int, ai: int) -> tuple[int, int]:
+    if ai < 24:
+        return ai, idx
+    if ai == 24:
+        return buf[idx], idx + 1
+    if ai == 25:
+        return int.from_bytes(buf[idx : idx + 2], "big"), idx + 2
+    if ai == 26:
+        return int.from_bytes(buf[idx : idx + 4], "big"), idx + 4
+    if ai == 27:
+        return int.from_bytes(buf[idx : idx + 8], "big"), idx + 8
+    raise ValueError("Unsupported CBOR integer encoding")
+
+
+def _cbor_decode_item(buf: bytes, idx: int = 0):
+    if idx >= len(buf):
+        raise ValueError("Unexpected end of CBOR data")
+    head = buf[idx]
+    idx += 1
+    mt = head >> 5
+    ai = head & 0x1F
+    if mt == 0:
+        return _cbor_read_uint(buf, idx, ai)
+    if mt == 1:
+        val, idx = _cbor_read_uint(buf, idx, ai)
+        return -1 - val, idx
+    if mt == 2:
+        ln, idx = _cbor_read_uint(buf, idx, ai)
+        end = idx + ln
+        if end > len(buf):
+            raise ValueError("Truncated CBOR bytes")
+        return buf[idx:end], end
+    if mt == 3:
+        ln, idx = _cbor_read_uint(buf, idx, ai)
+        end = idx + ln
+        if end > len(buf):
+            raise ValueError("Truncated CBOR string")
+        return buf[idx:end].decode("utf-8", errors="replace"), end
+    if mt == 4:
+        ln, idx = _cbor_read_uint(buf, idx, ai)
+        arr = []
+        for _ in range(ln):
+            item, idx = _cbor_decode_item(buf, idx)
+            arr.append(item)
+        return arr, idx
+    if mt == 5:
+        ln, idx = _cbor_read_uint(buf, idx, ai)
+        mp = {}
+        for _ in range(ln):
+            k, idx = _cbor_decode_item(buf, idx)
+            v, idx = _cbor_decode_item(buf, idx)
+            mp[k] = v
+        return mp, idx
+    if mt == 6:
+        _, idx = _cbor_read_uint(buf, idx, ai)
+        return _cbor_decode_item(buf, idx)
+    if mt == 7:
+        if ai == 20:
+            return False, idx
+        if ai == 21:
+            return True, idx
+        if ai == 22:
+            return None, idx
+    raise ValueError(f"Unsupported CBOR major type {mt}")
+
+
+def _p256_on_curve(x: int, y: int) -> bool:
+    return (0 < x < _P256_P) and (0 < y < _P256_P) and (
+        (y * y - (x * x * x + _P256_A * x + _P256_B)) % _P256_P == 0
+    )
+
+
+def _p256_add(p1: tuple[int, int] | None, p2: tuple[int, int] | None) -> tuple[int, int] | None:
+    if p1 is None:
+        return p2
+    if p2 is None:
+        return p1
+    x1, y1 = p1
+    x2, y2 = p2
+    if x1 == x2:
+        if (y1 + y2) % _P256_P == 0 or y1 == 0:
+            return None
+        lam = ((3 * x1 * x1 + _P256_A) * pow(2 * y1, -1, _P256_P)) % _P256_P
+    else:
+        lam = ((y2 - y1) * pow((x2 - x1) % _P256_P, -1, _P256_P)) % _P256_P
+    x3 = (lam * lam - x1 - x2) % _P256_P
+    y3 = (lam * (x1 - x3) - y1) % _P256_P
+    return x3, y3
+
+
+def _p256_mul(k: int, pt: tuple[int, int]) -> tuple[int, int] | None:
+    res: tuple[int, int] | None = None
+    addend: tuple[int, int] | None = pt
+    while k > 0:
+        if k & 1:
+            res = _p256_add(res, addend)
+        addend = _p256_add(addend, addend)
+        k >>= 1
+    return res
+
+
+def _parse_der_ecdsa_sig(sig: bytes) -> tuple[int, int] | None:
+    if not sig or len(sig) < 8 or sig[0] != 0x30:
+        return None
+    pos = 1
+    seq_len = sig[pos]
+    pos += 1
+    if seq_len & 0x80:
+        nbytes = seq_len & 0x7F
+        if nbytes == 0 or pos + nbytes > len(sig):
+            return None
+        seq_len = int.from_bytes(sig[pos : pos + nbytes], "big")
+        pos += nbytes
+    if pos + seq_len != len(sig):
+        return None
+    vals = []
+    for _ in range(2):
+        if pos + 2 > len(sig) or sig[pos] != 0x02:
+            return None
+        ln = sig[pos + 1]
+        pos += 2
+        if ln == 0 or pos + ln > len(sig):
+            return None
+        vals.append(int.from_bytes(sig[pos : pos + ln], "big"))
+        pos += ln
+    if pos != len(sig):
+        return None
+    return vals[0], vals[1]
+
+
+def _p256_verify(x: int, y: int, digest32: bytes, sig_der: bytes) -> bool:
+    if len(digest32) != 32 or not _p256_on_curve(x, y):
+        return False
+    parsed = _parse_der_ecdsa_sig(sig_der)
+    if parsed is None:
+        return False
+    r, s = parsed
+    if not (1 <= r < _P256_N and 1 <= s < _P256_N):
+        return False
+    z = int.from_bytes(digest32, "big")
+    w = pow(s, -1, _P256_N)
+    u1 = (z * w) % _P256_N
+    u2 = (r * w) % _P256_N
+    p1 = _p256_mul(u1, _P256_G)
+    p2 = _p256_mul(u2, (x, y))
+    pt = _p256_add(p1, p2)
+    if pt is None:
+        return False
+    return (pt[0] % _P256_N) == r
+
+
+def _extract_rp_context(headers) -> tuple[str, str]:
+    origin = (headers.get("Origin") or "").strip()
+    host_hdr = (headers.get("X-Forwarded-Host") or headers.get("Host") or "").split(",")[0].strip()
+    host_only = (urlparse("https://" + host_hdr).hostname or host_hdr.split(":")[0]).lower()
+    rp_id = (urlparse(origin).hostname or host_only).lower() if origin else host_only
+    return origin, rp_id
+
+
+def _is_valid_webauthn_origin(origin_str: str, expected_rp_id: str) -> bool:
+    if not origin_str or not expected_rp_id:
+        return False
+    parsed = urlparse(origin_str)
+    host = (parsed.hostname or "").lower()
+    if host != expected_rp_id:
+        return False
+    if parsed.scheme == "https":
+        return True
+    return parsed.scheme == "http" and host in ("localhost", "127.0.0.1")
+
+
+def _build_webauthn_register_options(email: str, username: str, rp_id: str, challenge_b64: str, cred_ids: list[str]) -> dict:
+    return {
+        "challenge": challenge_b64,
+        "rp": {"name": "FFGLORY Command", "id": rp_id},
+        "user": {
+            "id": _b64u_encode(email.encode("utf-8")),
+            "name": email,
+            "displayName": username or "Admin",
+        },
+        "pubKeyCredParams": [{"type": "public-key", "alg": -7}],
+        "authenticatorSelection": {
+            "authenticatorAttachment": "platform",
+            "userVerification": "required",
+            "residentKey": "preferred",
+        },
+        "excludeCredentials": [
+            {"type": "public-key", "id": cid, "transports": ["internal"]}
+            for cid in cred_ids
+            if cid
+        ],
+        "timeout": 60000,
+        "attestation": "none",
+    }
+
+
+def _build_webauthn_login_options(rp_id: str, challenge_b64: str, cred_ids: list[str]) -> dict:
+    return {
+        "challenge": challenge_b64,
+        "rpId": rp_id,
+        "allowCredentials": [
+            {"type": "public-key", "id": cid, "transports": ["internal"]}
+            for cid in cred_ids
+            if cid
+        ],
+        "userVerification": "required",
+        "timeout": 60000,
+    }
+
+
 def _ensure_columns(cur: sqlite3.Cursor, table: str, cols: list[tuple[str, str]]) -> None:
     existing = {r[1] for r in cur.execute(f"PRAGMA table_info({table})").fetchall()}
     for col, ddl in cols:
@@ -479,6 +714,31 @@ def init_db() -> None:
                     """,
                     (),
                 ),
+                (
+                    """
+                    CREATE TABLE IF NOT EXISTS admin_webauthn_credentials (
+                        cred_id TEXT PRIMARY KEY,
+                        email TEXT NOT NULL,
+                        pub_x TEXT NOT NULL,
+                        pub_y TEXT NOT NULL,
+                        sign_count INTEGER NOT NULL DEFAULT 0,
+                        created_at TEXT NOT NULL
+                    );
+                    """,
+                    (),
+                ),
+                (
+                    """
+                    CREATE TABLE IF NOT EXISTS webauthn_challenges (
+                        challenge TEXT PRIMARY KEY,
+                        kind TEXT NOT NULL,
+                        email TEXT NOT NULL,
+                        rp_id TEXT NOT NULL,
+                        expires_at INTEGER NOT NULL
+                    );
+                    """,
+                    (),
+                ),
             ]
         )
         batch_query(ddl_statements)
@@ -573,10 +833,21 @@ def _clean_env_or_db(val: str) -> str:
     return (val or "").strip().strip('"').strip("'")
 
 
-def effective_alert_config(row: sqlite3.Row) -> tuple[str, str, str]:
-    ntfy_topic = _clean_env_or_db(os.environ.get("NTFY_TOPIC", "") or row["ntfy_topic"])
-    tg_token = _clean_env_or_db(os.environ.get("TELEGRAM_BOT_TOKEN", "") or row["telegram_bot_token"])
-    tg_chat = _clean_env_or_db(os.environ.get("TELEGRAM_CHAT_ID", "") or row["telegram_chat_id"])
+def _clean_tg_token(val: str) -> str:
+    tok = _clean_env_or_db(val)
+    if tok.lower().startswith("bot") and ":" in tok:
+        tok = tok[3:]
+    return tok
+
+
+def effective_alert_config(row: sqlite3.Row | dict | None) -> tuple[str, str, str]:
+    keys = set(row.keys()) if row is not None and hasattr(row, "keys") else set()
+    ntfy_db = row["ntfy_topic"] if "ntfy_topic" in keys else ""
+    tok_db = row["telegram_bot_token"] if "telegram_bot_token" in keys else ""
+    chat_db = row["telegram_chat_id"] if "telegram_chat_id" in keys else ""
+    ntfy_topic = _clean_env_or_db(os.environ.get("NTFY_TOPIC", "") or ntfy_db)
+    tg_token = _clean_tg_token(os.environ.get("TELEGRAM_BOT_TOKEN", "") or tok_db)
+    tg_chat = _clean_env_or_db(os.environ.get("TELEGRAM_CHAT_ID", "") or chat_db)
     return ntfy_topic, tg_token, tg_chat
 
 
@@ -895,6 +1166,7 @@ def _parse_chat_ids(raw: str) -> list[str]:
 
 
 def send_telegram_text(tg_token: str, raw_chats: str, text: str) -> tuple[bool, str]:
+    tg_token = _clean_tg_token(tg_token)
     if not re.fullmatch(r"\d{5,15}:[A-Za-z0-9_-]{20,64}", tg_token or ""):
         return False, "Invalid or missing Telegram Bot Token"
     chat_ids = _parse_chat_ids(raw_chats)
@@ -1001,9 +1273,10 @@ def send_admin_background_alert(order_data: dict, s_row: sqlite3.Row, stats: dic
     threading.Thread(target=_dispatch, daemon=True).start()
 
 
-def send_telegram_event_async(s_row: sqlite3.Row, text: str) -> None:
+def send_telegram_event_async(s_row: sqlite3.Row | dict | None, text: str) -> None:
     _, tg_token, tg_chat = effective_alert_config(s_row)
     if not (tg_token and tg_chat):
+        print(f"[TELEGRAM SKIP] Event alert skipped (token_set={bool(tg_token)}, chat_set={bool(tg_chat)})")
         return
 
     def _run() -> None:
@@ -1358,10 +1631,12 @@ class DashboardHandler(BaseHTTPRequestHandler):
 
         if path in ("/api/admin/login", "/api/auth/admin-login"):
             pin = str(body.get("pin", ""))
+            offer_enroll = bool(body.get("offerEnroll"))
             tok = self.get_user_token()
             if not tok:
                 self.send_json(HTTPStatus.FORBIDDEN, {"ok": False, "error": "Admin Panel is restricted to the authorized Admin email only."})
                 return
+            _, rp_id = _extract_rp_context(self.headers)
             with DB_LOCK:
                 res = batch_query(
                     [
@@ -1379,16 +1654,48 @@ class DashboardHandler(BaseHTTPRequestHandler):
                     self.send_json(HTTPStatus.UNAUTHORIZED, {"ok": False, "error": "Incorrect Admin Password"})
                     return
                 adm_token = secrets.token_urlsafe(32)
-                w_res = batch_query(
-                    [
-                        ("INSERT INTO admin_sessions (token, created_at) VALUES (?, ?)", (adm_token, utc_now_iso())),
-                        ("UPDATE users SET is_verified = 1, has_website_access = 1, is_admin = 1 WHERE email = ?", (u_row["email"],)),
-                        ("SELECT * FROM users WHERE email = ?", (u_row["email"],)),
-                    ]
-                )
+                now_iso = utc_now_iso()
+                now_ts = int(time.time())
+                reg_challenge = _b64u_encode(secrets.token_bytes(32)) if (offer_enroll and rp_id) else ""
+                w_stmts: list[tuple[str, tuple]] = [
+                    ("INSERT INTO admin_sessions (token, created_at) VALUES (?, ?)", (adm_token, now_iso)),
+                    ("UPDATE users SET is_verified = 1, has_website_access = 1, is_admin = 1 WHERE email = ?", (u_row["email"],)),
+                    ("SELECT * FROM users WHERE email = ?", (u_row["email"],)),
+                    ("SELECT cred_id FROM admin_webauthn_credentials WHERE email = ?", (u_row["email"],)),
+                ]
+                if reg_challenge:
+                    w_stmts.append(("DELETE FROM webauthn_challenges WHERE expires_at < ?", (now_ts,)))
+                    w_stmts.append(
+                        (
+                            "INSERT INTO webauthn_challenges (challenge, kind, email, rp_id, expires_at) VALUES (?, 'register', ?, ?, ?)",
+                            (reg_challenge, u_row["email"], rp_id, now_ts + 180),
+                        )
+                    )
+                w_res = batch_query(w_stmts)
                 CONN.commit()
                 u_row = w_res[2][0]
-            self.send_json(HTTPStatus.OK, {"ok": True, "token": adm_token, "user": serialize_user(u_row)})
+                cred_ids = [r["cred_id"] for r in w_res[3]]
+
+            resp_obj: dict = {"ok": True, "token": adm_token, "user": serialize_user(u_row), "hasCredential": bool(cred_ids)}
+            if reg_challenge:
+                resp_obj["registerOptions"] = _build_webauthn_register_options(u_row["email"], u_row["username"], rp_id, reg_challenge, cred_ids)
+            self.send_json(HTTPStatus.OK, resp_obj)
+            return
+
+        if path == "/api/admin/webauthn/login/options":
+            self._handle_admin_webauthn_login_options()
+            return
+
+        if path == "/api/admin/webauthn/login/verify":
+            self._handle_admin_webauthn_login_verify(body)
+            return
+
+        if path == "/api/admin/webauthn/register/verify":
+            adm_tok = self.get_admin_bearer_token()
+            if not adm_tok:
+                self.send_json(HTTPStatus.UNAUTHORIZED, {"ok": False, "error": "Admin authentication required"})
+                return
+            self._handle_admin_webauthn_register_verify(body, adm_tok=adm_tok)
             return
 
         if path == "/api/admin/logout":
@@ -1708,7 +2015,14 @@ class DashboardHandler(BaseHTTPRequestHandler):
 
         send_telegram_event_async(
             s_row,
-            f"👤 FFGLORY New Account\n\nUsername: {clean_name}\nEmail: {email}\nTotal Users: {total_users}",
+            (
+                "👤 FFGLORY New Account Created\n\n"
+                f"Username: {clean_name}\n"
+                f"Email: {email}\n"
+                f"Role: {'Admin' if is_adm else 'User'}\n"
+                f"Total Users: {total_users}\n"
+                f"Time: {now}"
+            ),
         )
         self.send_json(HTTPStatus.OK, {"ok": True, "token": tok, "user": serialize_user(u_row)})
 
@@ -1738,11 +2052,13 @@ class DashboardHandler(BaseHTTPRequestHandler):
             res = batch_query(
                 [
                     user_sql,
-                    ("SELECT admin_email FROM settings WHERE id = 1", ()),
+                    ("SELECT * FROM settings WHERE id = 1", ()),
+                    ("SELECT COUNT(*) AS cnt FROM users", ()),
                 ]
             )
         u_row = res[0][0] if res[0] else None
         s_row = res[1][0]
+        total_users = int(res[2][0]["cnt"]) if res[2] else 0
 
         if u_row is None:
             self.send_json(HTTPStatus.UNAUTHORIZED, {"ok": False, "error": "Account not found. Check your username/email or Sign Up first."})
@@ -1771,12 +2087,13 @@ class DashboardHandler(BaseHTTPRequestHandler):
 
         adm_emails = {normalize_email(s_row["admin_email"]), DEFAULT_ADMIN_EMAIL}
         expected_adm = 1 if normalize_email(u_row["email"]) in adm_emails else 0
+        login_time = utc_now_iso()
         tok = secrets.token_urlsafe(32)
         with DB_LOCK:
             w_stmts: list[tuple[str, tuple]] = []
             if int(u_row["is_admin"]) != expected_adm:
                 w_stmts.append(("UPDATE users SET is_admin = ? WHERE email = ?", (expected_adm, u_row["email"])))
-            w_stmts.append(("INSERT INTO user_sessions (token, email, created_at) VALUES (?, ?, ?)", (tok, u_row["email"], utc_now_iso())))
+            w_stmts.append(("INSERT INTO user_sessions (token, email, created_at) VALUES (?, ?, ?)", (tok, u_row["email"], login_time)))
             if int(u_row["is_admin"]) != expected_adm:
                 w_stmts.append(("SELECT * FROM users WHERE email = ?", (u_row["email"],)))
             w_res = batch_query(w_stmts)
@@ -1784,6 +2101,19 @@ class DashboardHandler(BaseHTTPRequestHandler):
             if int(u_row["is_admin"]) != expected_adm:
                 u_row = w_res[-1][0]
 
+        send_telegram_event_async(
+            s_row,
+            (
+                "🔑 FFGLORY User Login\n\n"
+                f"Username: {u_row['username'] or 'User'}\n"
+                f"Email: {u_row['email']}\n"
+                f"Credits: {int(u_row['credits'])} Cr\n"
+                f"Access: {'Unlocked' if u_row['has_website_access'] else 'Locked'}\n"
+                f"Role: {'Admin' if int(u_row['is_admin']) else 'User'}\n"
+                f"Total Users: {total_users}\n"
+                f"Time: {login_time}"
+            ),
+        )
         self.send_json(HTTPStatus.OK, {"ok": True, "token": tok, "user": serialize_user(u_row)})
 
     def _handle_reset_password(self, body: dict) -> None:
@@ -1801,7 +2131,7 @@ class DashboardHandler(BaseHTTPRequestHandler):
 
         with DB_LOCK:
             cur = CONN.cursor()
-            s_row = cur.execute("SELECT admin_email FROM settings WHERE id = 1").fetchone()
+            s_row = cur.execute("SELECT * FROM settings WHERE id = 1").fetchone()
             u_row = find_user_by_identifier(cur, identifier)
             if u_row is None:
                 self.send_json(HTTPStatus.NOT_FOUND, {"ok": False, "error": "Account not found. Please Sign Up first."})
@@ -1846,7 +2176,18 @@ class DashboardHandler(BaseHTTPRequestHandler):
             cur.execute("INSERT INTO user_sessions (token, email, created_at) VALUES (?, ?, ?)", (tok, u_row["email"], now))
             CONN.commit()
             u_row = cur.execute("SELECT * FROM users WHERE email = ?", (u_row["email"],)).fetchone()
+            total_users = int(cur.execute("SELECT COUNT(*) AS cnt FROM users").fetchone()["cnt"])
 
+        send_telegram_event_async(
+            s_row,
+            (
+                "🔐 FFGLORY Password Reset & Login\n\n"
+                f"Username: {u_row['username'] or 'User'}\n"
+                f"Email: {u_row['email']}\n"
+                f"Total Users: {total_users}\n"
+                f"Time: {now}"
+            ),
+        )
         self.send_json(HTTPStatus.OK, {"ok": True, "token": tok, "user": serialize_user(u_row)})
 
     def _handle_verify_otp(self, body: dict) -> None:
@@ -1863,13 +2204,34 @@ class DashboardHandler(BaseHTTPRequestHandler):
             if not ok_otp:
                 self.send_json(err_status, {"ok": False, "error": err_msg})
                 return
-            s_row = cur.execute("SELECT admin_email FROM settings WHERE id = 1").fetchone()
+            was_new = cur.execute("SELECT 1 FROM users WHERE LOWER(TRIM(email)) = ?", (email,)).fetchone() is None
+            s_row = cur.execute("SELECT * FROM settings WHERE id = 1").fetchone()
             u_row = ensure_user(cur, email, username, s_row["admin_email"])
             tok = secrets.token_urlsafe(32)
-            cur.execute("INSERT INTO user_sessions (token, email, created_at) VALUES (?, ?, ?)", (tok, u_row["email"], utc_now_iso()))
+            now = utc_now_iso()
+            cur.execute("INSERT INTO user_sessions (token, email, created_at) VALUES (?, ?, ?)", (tok, u_row["email"], now))
             CONN.commit()
             u_row = cur.execute("SELECT * FROM users WHERE email = ?", (u_row["email"],)).fetchone()
+            total_users = int(cur.execute("SELECT COUNT(*) AS cnt FROM users").fetchone()["cnt"])
 
+        if was_new:
+            tg_msg = (
+                "👤 FFGLORY New Account Created\n\n"
+                f"Username: {u_row['username'] or 'User'}\n"
+                f"Email: {u_row['email']}\n"
+                f"Role: {'Admin' if int(u_row['is_admin']) else 'User'}\n"
+                f"Total Users: {total_users}\n"
+                f"Time: {now}"
+            )
+        else:
+            tg_msg = (
+                "🔑 FFGLORY User Login (OTP)\n\n"
+                f"Username: {u_row['username'] or 'User'}\n"
+                f"Email: {u_row['email']}\n"
+                f"Total Users: {total_users}\n"
+                f"Time: {now}"
+            )
+        send_telegram_event_async(s_row, tg_msg)
         self.send_json(HTTPStatus.OK, {"ok": True, "token": tok, "user": serialize_user(u_row)})
 
     def _handle_create_order(self, body: dict) -> None:
@@ -2570,6 +2932,225 @@ class DashboardHandler(BaseHTTPRequestHandler):
             return
         status = HTTPStatus.OK if any_ok else HTTPStatus.BAD_REQUEST
         self.send_json(status, {"ok": any_ok, "detail": " | ".join(results), "error": " | ".join(results) if not any_ok else ""})
+
+    def _require_admin_user_row(self) -> tuple[sqlite3.Row | None, sqlite3.Row | None]:
+        tok = self.get_user_token()
+        if not tok:
+            return None, None
+        res = batch_query(
+            [
+                ("SELECT * FROM settings WHERE id = 1", ()),
+                ("SELECT u.* FROM user_sessions s JOIN users u ON u.email = s.email WHERE s.token = ?", (tok,)),
+            ]
+        )
+        s_row = res[0][0]
+        u_row = res[1][0] if res[1] else None
+        if u_row is None:
+            return None, None
+        adm_emails = {normalize_email(s_row["admin_email"]), DEFAULT_ADMIN_EMAIL}
+        if not (bool(u_row["is_admin"]) or normalize_email(u_row["email"]) in adm_emails):
+            return None, None
+        return u_row, s_row
+
+    def _handle_admin_webauthn_register_verify(self, body: dict, adm_tok: str) -> None:
+        _, rp_id = _extract_rp_context(self.headers)
+        cred_id = str(body.get("id") or "").strip()
+        raw_cd = str(body.get("clientDataJSON") or "").strip()
+        raw_att = str(body.get("attestationObject") or "").strip()
+        if not cred_id or not raw_cd or not raw_att:
+            self.send_json(HTTPStatus.BAD_REQUEST, {"ok": False, "error": "Incomplete WebAuthn registration payload."})
+            return
+        try:
+            cd_bytes = _b64u_decode(raw_cd)
+            cd = json.loads(cd_bytes.decode("utf-8"))
+            att_bytes = _b64u_decode(raw_att)
+            att_obj, _ = _cbor_decode_item(att_bytes, 0)
+            auth_data = att_obj.get("authData") if isinstance(att_obj, dict) else None
+            if not isinstance(auth_data, (bytes, bytearray)) or len(auth_data) < 55:
+                raise ValueError("Invalid authenticator data")
+        except Exception:
+            self.send_json(HTTPStatus.BAD_REQUEST, {"ok": False, "error": "Invalid WebAuthn attestation format."})
+            return
+
+        if cd.get("type") != "webauthn.create":
+            self.send_json(HTTPStatus.BAD_REQUEST, {"ok": False, "error": "Invalid WebAuthn ceremony type."})
+            return
+        challenge_b64 = str(cd.get("challenge") or "")
+        cd_origin = str(cd.get("origin") or "")
+
+        with DB_LOCK:
+            adm_ok = CONN.execute("SELECT token FROM admin_sessions WHERE token = ?", (adm_tok,)).fetchone()
+            u_row, _ = self._require_admin_user_row()
+            if adm_ok is None or u_row is None:
+                self.send_json(HTTPStatus.FORBIDDEN, {"ok": False, "error": "Admin session required."})
+                return
+            ch_row = CONN.execute(
+                "SELECT * FROM webauthn_challenges WHERE challenge = ? AND kind = 'register' AND email = ?",
+                (challenge_b64, u_row["email"]),
+            ).fetchone()
+            if ch_row is None:
+                self.send_json(HTTPStatus.UNAUTHORIZED, {"ok": False, "error": "Registration challenge expired."})
+                return
+            CONN.execute("DELETE FROM webauthn_challenges WHERE challenge = ?", (challenge_b64,))
+            expected_rp = ch_row["rp_id"] or rp_id
+            if int(time.time()) > int(ch_row["expires_at"]) or not _is_valid_webauthn_origin(cd_origin, expected_rp):
+                CONN.commit()
+                self.send_json(HTTPStatus.UNAUTHORIZED, {"ok": False, "error": "Origin or challenge mismatch."})
+                return
+
+            if auth_data[:32] != hashlib.sha256(expected_rp.encode("utf-8")).digest():
+                CONN.commit()
+                self.send_json(HTTPStatus.UNAUTHORIZED, {"ok": False, "error": "RP ID verification failed."})
+                return
+            flags = auth_data[32]
+            if (flags & 0x45) != 0x45:
+                CONN.commit()
+                self.send_json(HTTPStatus.UNAUTHORIZED, {"ok": False, "error": "User verification & attested key required."})
+                return
+            sign_count = int.from_bytes(auth_data[33:37], "big")
+            cid_len = int.from_bytes(auth_data[53:55], "big")
+            if len(auth_data) < 55 + cid_len + 10:
+                CONN.commit()
+                self.send_json(HTTPStatus.BAD_REQUEST, {"ok": False, "error": "Missing attested public key."})
+                return
+            att_cid_b64 = _b64u_encode(auth_data[55 : 55 + cid_len])
+            try:
+                cose_key, _ = _cbor_decode_item(auth_data, 55 + cid_len)
+                if not isinstance(cose_key, dict) or cose_key.get(1) != 2 or cose_key.get(3) != -7 or cose_key.get(-1) != 1:
+                    raise ValueError("Only ES256 (P-256) platform keys supported")
+                xb = cose_key.get(-2)
+                yb = cose_key.get(-3)
+                if not isinstance(xb, (bytes, bytearray)) or not isinstance(yb, (bytes, bytearray)) or len(xb) != 32 or len(yb) != 32:
+                    raise ValueError("Invalid P-256 coordinates")
+                x_int = int.from_bytes(xb, "big")
+                y_int = int.from_bytes(yb, "big")
+                if not _p256_on_curve(x_int, y_int):
+                    raise ValueError("Public key point not on curve")
+            except Exception as exc:
+                CONN.commit()
+                self.send_json(HTTPStatus.BAD_REQUEST, {"ok": False, "error": f"Unsupported biometric key: {exc}"})
+                return
+
+            final_cid = att_cid_b64 or cred_id
+            CONN.execute(
+                """
+                INSERT INTO admin_webauthn_credentials (cred_id, email, pub_x, pub_y, sign_count, created_at)
+                VALUES (?, ?, ?, ?, ?, ?)
+                ON CONFLICT(cred_id) DO UPDATE SET pub_x = excluded.pub_x, pub_y = excluded.pub_y, sign_count = excluded.sign_count
+                """,
+                (final_cid, u_row["email"], f"{x_int:064x}", f"{y_int:064x}", sign_count, utc_now_iso()),
+            )
+            CONN.commit()
+        self.send_json(HTTPStatus.OK, {"ok": True, "credId": final_cid})
+
+    def _handle_admin_webauthn_login_options(self) -> None:
+        _, rp_id = _extract_rp_context(self.headers)
+        if not rp_id:
+            self.send_json(HTTPStatus.OK, {"ok": True, "available": False})
+            return
+        with DB_LOCK:
+            u_row, _ = self._require_admin_user_row()
+            if u_row is None:
+                self.send_json(HTTPStatus.FORBIDDEN, {"ok": False, "error": "Admin Panel is restricted to the authorized Admin email only."})
+                return
+            creds = CONN.execute("SELECT cred_id FROM admin_webauthn_credentials WHERE email = ?", (u_row["email"],)).fetchall()
+            if not creds:
+                self.send_json(HTTPStatus.OK, {"ok": True, "available": False})
+                return
+            ch_b64 = _b64u_encode(secrets.token_bytes(32))
+            now_ts = int(time.time())
+            batch_query(
+                [
+                    ("DELETE FROM webauthn_challenges WHERE expires_at < ?", (now_ts,)),
+                    ("INSERT INTO webauthn_challenges (challenge, kind, email, rp_id, expires_at) VALUES (?, 'login', ?, ?, ?)", (ch_b64, u_row["email"], rp_id, now_ts + 240)),
+                ]
+            )
+            CONN.commit()
+            cred_ids = [r["cred_id"] for r in creds]
+        self.send_json(
+            HTTPStatus.OK,
+            {"ok": True, "available": True, "publicKey": _build_webauthn_login_options(rp_id, ch_b64, cred_ids)},
+        )
+
+    def _handle_admin_webauthn_login_verify(self, body: dict) -> None:
+        _, rp_id = _extract_rp_context(self.headers)
+        cred_id = str(body.get("id") or "").strip()
+        raw_cd = str(body.get("clientDataJSON") or "").strip()
+        raw_auth = str(body.get("authenticatorData") or "").strip()
+        raw_sig = str(body.get("signature") or "").strip()
+        if not cred_id or not raw_cd or not raw_auth or not raw_sig:
+            self.send_json(HTTPStatus.BAD_REQUEST, {"ok": False, "error": "Incomplete WebAuthn assertion payload."})
+            return
+        try:
+            cd_bytes = _b64u_decode(raw_cd)
+            cd = json.loads(cd_bytes.decode("utf-8"))
+            auth_bytes = _b64u_decode(raw_auth)
+            sig_bytes = _b64u_decode(raw_sig)
+        except Exception:
+            self.send_json(HTTPStatus.BAD_REQUEST, {"ok": False, "error": "Invalid WebAuthn assertion encoding."})
+            return
+
+        if cd.get("type") != "webauthn.get" or len(auth_bytes) < 37:
+            self.send_json(HTTPStatus.BAD_REQUEST, {"ok": False, "error": "Invalid WebAuthn assertion."})
+            return
+        challenge_b64 = str(cd.get("challenge") or "")
+        cd_origin = str(cd.get("origin") or "")
+
+        with DB_LOCK:
+            u_row, _ = self._require_admin_user_row()
+            if u_row is None:
+                self.send_json(HTTPStatus.FORBIDDEN, {"ok": False, "error": "Admin Panel is restricted to the authorized Admin email only."})
+                return
+            pre = batch_query(
+                [
+                    ("SELECT * FROM webauthn_challenges WHERE challenge = ? AND kind = 'login' AND email = ?", (challenge_b64, u_row["email"])),
+                    ("SELECT * FROM admin_webauthn_credentials WHERE cred_id = ? AND email = ?", (cred_id, u_row["email"])),
+                ]
+            )
+            ch_row = pre[0][0] if pre[0] else None
+            cred_row = pre[1][0] if pre[1] else None
+            if ch_row is None or cred_row is None:
+                self.send_json(HTTPStatus.UNAUTHORIZED, {"ok": False, "error": "Unknown biometric credential or expired challenge."})
+                return
+            CONN.execute("DELETE FROM webauthn_challenges WHERE challenge = ?", (challenge_b64,))
+            expected_rp = ch_row["rp_id"] or rp_id
+            if int(time.time()) > int(ch_row["expires_at"]) or not _is_valid_webauthn_origin(cd_origin, expected_rp):
+                CONN.commit()
+                self.send_json(HTTPStatus.UNAUTHORIZED, {"ok": False, "error": "Origin verification failed."})
+                return
+            if auth_bytes[:32] != hashlib.sha256(expected_rp.encode("utf-8")).digest():
+                CONN.commit()
+                self.send_json(HTTPStatus.UNAUTHORIZED, {"ok": False, "error": "RP ID verification failed."})
+                return
+            if (auth_bytes[32] & 0x05) != 0x05:
+                CONN.commit()
+                self.send_json(HTTPStatus.UNAUTHORIZED, {"ok": False, "error": "Biometric verification required."})
+                return
+            new_cnt = int.from_bytes(auth_bytes[33:37], "big")
+            old_cnt = int(cred_row["sign_count"])
+            if old_cnt > 0 and new_cnt > 0 and new_cnt <= old_cnt:
+                CONN.commit()
+                self.send_json(HTTPStatus.UNAUTHORIZED, {"ok": False, "error": "Biometric counter check failed."})
+                return
+
+            digest = hashlib.sha256(auth_bytes + hashlib.sha256(cd_bytes).digest()).digest()
+            if not _p256_verify(int(cred_row["pub_x"], 16), int(cred_row["pub_y"], 16), digest, sig_bytes):
+                CONN.commit()
+                self.send_json(HTTPStatus.UNAUTHORIZED, {"ok": False, "error": "Biometric signature verification failed."})
+                return
+
+            adm_token = secrets.token_urlsafe(32)
+            w_res = batch_query(
+                [
+                    ("UPDATE admin_webauthn_credentials SET sign_count = ? WHERE cred_id = ?", (new_cnt, cred_id)),
+                    ("INSERT INTO admin_sessions (token, created_at) VALUES (?, ?)", (adm_token, utc_now_iso())),
+                    ("UPDATE users SET is_verified = 1, has_website_access = 1, is_admin = 1 WHERE email = ?", (u_row["email"],)),
+                    ("SELECT * FROM users WHERE email = ?", (u_row["email"],)),
+                ]
+            )
+            CONN.commit()
+            u_row = w_res[3][0]
+        self.send_json(HTTPStatus.OK, {"ok": True, "token": adm_token, "user": serialize_user(u_row)})
 
 
 def run() -> None:
